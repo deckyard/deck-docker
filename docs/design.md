@@ -18,7 +18,7 @@ Out of scope, and why:
   give a clear error naming the missing transport, and the client keeps the
   scheme so the socket can slot in later without an API change.
 - **The daemon's own TLS port** (2376 with `--tlsverify`) wants a client
-  certificate, which `http.TlsOptions` cannot present.
+  certificate, which `net.TLSOptions` cannot present.
 - **Live streams** (`logs` with `follow`, `events`, streaming `stats`):
   `http` reads whole responses until streaming responses exist (M30.9).
   The one-shot forms work.

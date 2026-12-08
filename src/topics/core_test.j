@@ -245,7 +245,7 @@ func testSettings() {
     testing.assertEqual(withLongTimeout($c, 60000).longTimeoutMs, 60000);
     testing.assertEqual(withMaxBytes($c, 65536).maxBytes, 65536);
     testing.assertEqual(withMaxStreamBytes($c, 1048576).maxStreamBytes, 1048576);
-    testing.assertTrue(withTls($c, http.TlsOptions{skipVerify: true}).tls.skipVerify);
+    testing.assertTrue(withTls($c, net.TLSOptions{skipVerify: true}).tls.skipVerify);
     testing.assertEqual(withToken($c, "s3cr3t-T0ken").authorization, "Bearer s3cr3t-T0ken");
     testing.assertEqual(withBasicAuth($c, "ops", "pw").authorization, http.basic("ops", "pw"));
     def r as Client init withRegistryAuth($c, "registry.example.org", "ops", "pass word");

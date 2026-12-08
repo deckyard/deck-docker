@@ -140,7 +140,7 @@ is a `list of string` of `name=value` parameters. Calls other than
 | `apiVersion as string` | the API version in every path, `""` until chosen |
 | `authorization as string` | the `Authorization` header for a proxy, `""` for none |
 | `registryAuth as string` | the `X-Registry-Auth` header `pull` sends, `""` for none |
-| `tls as http.TlsOptions` | certificate checks for https |
+| `tls as net.TLSOptions` | certificate checks for https |
 | `allowPlainHttp as bool` | `tcp://` to another machine allowed |
 | `timeoutMs as int` | the deadline of an ordinary request |
 | `longTimeoutMs as int` | the deadline of a pull, build or wait |

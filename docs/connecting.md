@@ -41,7 +41,7 @@ Or put an https socket proxy in front of the daemon and send it a token:
 ```jennifer
 def c as docker.Client init docker.client("https://docker-proxy.example.org/engine");
 $c = docker.withToken($c, os.getEnv("DOCKER_PROXY_TOKEN"));
-$c = docker.withTls($c, http.TlsOptions{caCert: fs.readBytes("ca.pem")});
+$c = docker.withTls($c, net.TLSOptions{caCert: fs.readBytes("ca.pem")});
 $c = docker.negotiate($c);
 ```
 

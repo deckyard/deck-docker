@@ -89,7 +89,7 @@ def const LOOPBACK as list of string init ["127.0.0.1", "localhost", "[::1]"];
  * @field apiVersion {string} the Engine API version sent in every path, such as `1.47`; `""` until `negotiate` or `withApiVersion`
  * @field authorization {string} the `Authorization` header for a socket proxy, `""` for none
  * @field registryAuth {string} the `X-Registry-Auth` header `pull` sends, `""` for none
- * @field tls {http.TlsOptions} certificate checks for an `https` address
+ * @field tls {net.TLSOptions} certificate checks for an `https` address
  * @field allowPlainHttp {bool} whether a `tcp://` address on another machine is allowed (the daemon is then open to the network, and root-equivalent)
  * @field timeoutMs {int} how long one ordinary request may take
  * @field longTimeoutMs {int} how long a pull, build or wait may take
@@ -103,7 +103,7 @@ export def struct Client {
     apiVersion as string,
     authorization as string,
     registryAuth as string,
-    tls as http.TlsOptions,
+    tls as net.TLSOptions,
     allowPlainHttp as bool,
     timeoutMs as int,
     longTimeoutMs as int,
@@ -463,7 +463,7 @@ export func client(address as string) {
         apiVersion: "",
         authorization: "",
         registryAuth: "",
-        tls: http.TlsOptions{},
+        tls: net.TLSOptions{},
         allowPlainHttp: false,
         timeoutMs: DEFAULT_TIMEOUT_MS,
         longTimeoutMs: DEFAULT_LONG_TIMEOUT_MS,
@@ -630,10 +630,10 @@ export func withRegistryAuth(
  * (the daemon's own `--tlsverify` port, 2376) cannot be presented yet.
  *
  * @param c {Client} the client
- * @param tls {http.TlsOptions} the options (`caCert`, `skipVerify`)
+ * @param tls {net.TLSOptions} the options (`caCert`, `skipVerify`)
  * @return {Client} the client
  */
-export func withTls(c as Client, tls as http.TlsOptions) {
+export func withTls(c as Client, tls as net.TLSOptions) {
     $c.tls = $tls;
     return $c;
 }
@@ -828,7 +828,7 @@ func exchange(
         $headers["X-Registry-Auth"] = $c.registryAuth;
     }
     def url as string init $c.baseUrl + $path;
-    def tls as http.TlsOptions init $c.tls;
+    def tls as net.TLSOptions init $c.tls;
     def t as task of http.BytesResponse init spawn {
         if (len($tar) > 0) {
             return http.sendBytes(
@@ -1192,16 +1192,13 @@ export func call(
 # httpOptions is the http.Options a positional timeout, body cap and TLS
 # setting stand for: a timeout of 0 means no idle timeout, as it did for the
 # positional calls.
-func httpOptions(timeoutMs as int, maxBytes as int, tls as http.TlsOptions) {
+func httpOptions(timeoutMs as int, maxBytes as int, tls as net.TLSOptions) {
     def o as http.Options;
     $o.timeoutMs = $timeoutMs;
     if ($timeoutMs == 0) {
         $o.timeoutMs = math.MAX_INT;
     }
     $o.maxBytes = $maxBytes;
-    def t as net.TLSOptions;
-    $t.skipVerify = $tls.skipVerify;
-    $t.caCert = $tls.caCert;
-    $o.tlsOptions = $t;
+    $o.tlsOptions = $tls;
     return $o;
 }
