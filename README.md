@@ -12,6 +12,8 @@ version, info and prune; `call` for any other endpoint. It negotiates the
 API version with the daemon, checks names and references before sending,
 and puts a deadline and a cap on every answer.
 
+This deck is part of [Deckyard](https://github.com/deckyard), community decks for [Jennifer](https://jennifer-lang.dev/).
+
 **Infrastructure as Code (IaC).** Containers, images, networks and volumes
 can be provisioned from a Jennifer program kept in version control and
 reviewed like any other code. Not every create verb is idempotent:
