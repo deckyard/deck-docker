@@ -20,8 +20,8 @@ Out of scope, and why:
 - **The daemon's own TLS port** (2376 with `--tlsverify`) wants a client
   certificate, which `net.TLSOptions` cannot present.
 - **Live streams** (`logs` with `follow`, `events`, streaming `stats`):
-  `http` reads whole responses until streaming responses exist (M30.9).
-  The one-shot forms work.
+  they need `http.openStream` (0.29.0), which the deck does
+  not use yet. The one-shot forms work.
 - **Attached exec**: its output needs the hijacked connection of
   `exec/start`; detached exec works over plain `http`.
 - **Compose**: it is client-side, not part of the Engine API.
@@ -66,7 +66,7 @@ Out of scope, and why:
 - **`waitExec` polls** `inspectExec` every 200 ms until the exec is not
   running and has an integer exit code. Docker sends `null` until the end;
   Podman sends 0 both before the start and after the end, so a test on the
-  pid or a non-zero exit spun to the long timeout on Podman.
+  pid or a non-zero exit would spin to the long timeout on Podman.
 - **`prune` takes one kind per call**; there is no system prune endpoint.
   Volume prune from API 1.42 needs `all=true` to include named volumes.
 - **Validate before sending, but only what the daemon would refuse** (a
@@ -131,15 +131,15 @@ retries it. A JSON answer nested past the decoder's caps is `"limit"`.
   there (304 for a redundant start or stop, 204 with no body, a failed build
   step as an `error` line in a 200 answer, Podman's status codes) is pinned
   by the fake's replies.
-- Profile, 2026-11-14: 3.7 MB of logs in 120,000 frames took about 8 s,
-  most of it in `http`'s chunked decoding; parsing 3000 containers, 30,000
-  pull lines or 30,000 build lines is linear and under a second.
+- Profile, 2026-11-14: reading logs spends most of its time in `http`'s
+  chunked decoding; parsing containers, pull lines and build lines is
+  linear.
 - CI cannot reach a daemon, so it only parses the examples.
 
 ## Known limitations and open questions
 
-- No Unix socket and no client-certificate TLS until the interpreter gains
-  them; no live streams until M30.9.
+- No Unix socket (`http` cannot use one) and no client-certificate TLS; no
+  live streams (they need `http.openStream`, above the floor).
 - Exec is detached only.
 - A label key holding `=` cannot be matched by a `label=key=value` filter,
   which splits at the first `=`.
@@ -148,11 +148,11 @@ retries it. A JSON answer nested past the decoder's caps is `"limit"`.
 
 ## Dependencies on the interpreter
 
-Floor `>=0.28.0` (the calls 0.29.0 removes are replaced by their 0.28.0 forms), capability `net`, for the UTF-8 codecs of
-`encoding.encode` / `decode`, `strings.replicate` and
-`testing.assertThrowsArgs`. It uses the bundled `http`, `ipnet` and `uri`
-modules and `archive`. Waiting on `jennifer`'s milestones: M30.9
-(streaming responses) for live streams, and M30.15 plus `http` over a Unix
-socket for the daemon's socket. M28.57 (the error conventions) shapes
-`DockerError` and the generic kinds; M28.65 (transport failures as
-`net.NetError`) and M28.68 (decoder caps as `"limit"`) are passed on.
+Floor `>=0.29.0`, capability `net`: declared return types need 0.29.0,
+`http.sendBytes` 0.28.0. It uses the bundled `http`, `ipnet` and `uri`
+modules and `archive`. Live streams need `http.openStream` (0.29.0), which
+the deck does not use yet; the daemon's socket needs `http`
+over a Unix socket, which `net` has (`unix:` addresses, 0.29.0) and `http`
+does not. M28.57 (the error conventions) shapes `DockerError` and the generic
+kinds; M28.65 (transport failures as `net.NetError`) and M28.68 (decoder caps
+as `"limit"`) are passed on.

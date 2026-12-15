@@ -85,7 +85,7 @@ UTF-8 or where the interleaving matters. A container with a terminal
 
 Parameters: `tail`, `since` and `until` (Unix seconds), `timestamps`,
 `stdout=0` or `stderr=0`. `follow` is refused: the deck reads what is
-there, and following a log waits for streaming responses in `http`.
+there; following a log is not supported yet.
 
 ## Stats
 

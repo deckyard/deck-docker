@@ -6,7 +6,7 @@
 ## On this machine
 
 The daemon listens on its Unix socket, which the deck cannot reach yet
-([why](index.md#addresses)). Expose it on loopback TCP for as long as you
+([why](addresses.md#addresses)). Expose it on loopback TCP for as long as you
 need it, for example with a throwaway `socat` container bound to
 `127.0.0.1` only:
 
