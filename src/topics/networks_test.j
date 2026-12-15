@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # docker - white-box tests for the networks topic. Spliced into
 # docker_test.j via include.
@@ -9,7 +9,8 @@ func testNetworks() {
     def f as Fake init startFake({
         "POST /v1.56/networks/create": answer(
             201,
-            '{"Id":"d09a9072470545ef084d6271717d7e8721a486516c4c5d606a61e959f1da738d","Warning":""}'),
+            '{"Id":"d09a9072470545ef084d6271717d7e8721a486516c4c5d606a61e959f1da738d",' +
+                '"Warning":""}'),
         "GET /v1.56/networks/jdeck-net1": answer(200, NETWORK_REPLY),
         "GET /v1.56/networks": answer(200, NETWORKS_REPLY),
         "POST /v1.56/networks/jdeck-net1/connect": empty(200),
@@ -63,7 +64,8 @@ func testNetworks() {
     def seen as list of string init stopFake($f);
     testing.assertEqual(
         $seen[0],
-        'POST /v1.56/networks/create|Content-Type=application/json|{"Name":"jdeck-net1","Driver":"bridge","Labels":{"jennifer-deck-test":"1"}}');
+        'POST /v1.56/networks/create|Content-Type=application/json|{"Name":"jdeck-net1",' +
+            '"Driver":"bridge","Labels":{"jennifer-deck-test":"1"}}');
     testing.assertEqual(
         $seen[1],
         'POST /v1.56/networks/create|Content-Type=application/json|{"Name":"jdeck-net2"}');
@@ -72,12 +74,15 @@ func testNetworks() {
         "GET /v1.56/networks?filters=%7B%22label%22%3A%5B%22jennifer-deck-test%22%5D%7D|");
     testing.assertEqual(
         $seen[4],
-        'POST /v1.56/networks/jdeck-net1/connect|Content-Type=application/json|{"Container":"jdeck-rec4","EndpointConfig":{"Aliases":["db","cache"]}}');
+        'POST /v1.56/networks/jdeck-net1/connect|Content-Type=application/json|{"Container":' +
+            '"jdeck-rec4","EndpointConfig":{"Aliases":["db","cache"]}}');
     testing.assertEqual(
         $seen[5],
-        'POST /v1.56/networks/jdeck-net1/connect|Content-Type=application/json|{"Container":"jdeck-rec4"}');
+        'POST /v1.56/networks/jdeck-net1/connect|Content-Type=application/json|{"Container":' +
+            '"jdeck-rec4"}');
     testing.assertEqual(
         $seen[6],
-        'POST /v1.56/networks/jdeck-net1/disconnect|Content-Type=application/json|{"Container":"jdeck-rec4","Force":true}');
+        'POST /v1.56/networks/jdeck-net1/disconnect|Content-Type=application/json|{"Container":' +
+            '"jdeck-rec4","Force":true}');
     testing.assertEqual($seen[7], "DELETE /v1.56/networks/jdeck-net1|");
 }

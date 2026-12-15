@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # docker - white-box tests for the images topic. Spliced into docker_test.j
 # via include.
@@ -31,17 +31,24 @@ func testPull() {
         "POST /v1.56/images/create?fromImage=busybox&tag=1.37": progress(PULL_REPLY),
         "POST /v1.56/images/create?fromImage=busybox&tag=latest": progress(
             '{"status":"Pulling from library/busybox","id":"latest"}' + "\n" +
-                '{"status":"Digest: sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec"}' +
+                '{"status":"Digest: ' +
+                'sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec"}' +
                 "\n" +
                 '{"status":"Status: Image is up to date for busybox:latest"}' + "\n"),
         "POST /v1.56/images/create?fromImage=busybox&tag=nosuchtag-jdeck": answer(
             404,
-            '{"message":"failed to resolve reference \\"docker.io/library/busybox:nosuchtag-jdeck\\": docker.io/library/busybox:nosuchtag-jdeck: not found"}'),
+            '{"message":"failed to resolve reference ' +
+                '\\"docker.io/library/busybox:nosuchtag-jdeck\\": ' +
+                'docker.io/library/busybox:nosuchtag-jdeck: not found"}'),
         "POST /v1.56/images/create?fromImage=busybox&tag=broken": progress(
             '{"status":"Pulling from library/busybox","id":"broken"}' + "\n" +
                 '{"errorDetail":{"message":"unexpected EOF"},"error":"unexpected EOF"}' + "\n"),
-        "POST /v1.56/images/create?fromImage=registry.example.org%3A5000%2Fteam%2Fapp&tag=sha256%3Aa7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec&platform=linux%2Farm64": progress(
-            '{"status":"Status: Downloaded newer image for registry.example.org:5000/team/app@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec"}' +
+        "POST /v1.56/images/create?fromImage=registry.example.org%3A5000%2Fteam%2Fapp&tag=" +
+            "sha256%3Aa7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec&platform=" +
+            "linux%2Farm64": progress(
+            '{"status":"Status: Downloaded newer image for ' +
+                'registry.example.org:5000/team/app@sha256:' +
+                'a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec"}' +
                 "\n")
     });
     def c as Client init fakeClient($f);
@@ -74,18 +81,22 @@ func testPull() {
     }
     def d as Pulled init pull(
         withRegistryAuth($c, "registry.example.org:5000", "ops", "pw"),
-        "registry.example.org:5000/team/app@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec",
+        "registry.example.org:5000/team/app@sha256:" +
+            "a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec",
         "linux/arm64");
     testing.assertEqual(
         $d.image,
-        "registry.example.org:5000/team/app@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec");
+        "registry.example.org:5000/team/app@sha256:" +
+            "a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec");
     # the reference named the digest: no inspect
     testing.assertEqual(
         $d.digest,
         "sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec");
     testing.assertEqual(
         $d.status,
-        "Status: Downloaded newer image for registry.example.org:5000/team/app@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec");
+        "Status: Downloaded newer image for " +
+            "registry.example.org:5000/team/app@sha256:" +
+            "a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec");
     try {
         pull($c, "busybox", "linux arm");
         missed("a malformed platform");
@@ -233,14 +244,18 @@ func testTagRemoveListInspect() {
     testing.assertEqual($seen[2], "DELETE /v1.56/images/jennifer-deck-test/busybox:t1?force=1|");
     testing.assertEqual(
         $seen[3],
-        "GET /v1.56/images/json?all=0&filters=%7B%22reference%22%3A%5B%22jennifer-deck-test%2F%2A%22%5D%7D|");
+        "GET /v1.56/images/json?all=0&filters=" +
+            "%7B%22reference%22%3A%5B%22jennifer-deck-test%2F%2A%22%5D%7D|");
 }
 
 func testBuild() {
     def f as Fake init startFake({
-        "POST /v1.56/build?rm=1&forcerm=1&t=jennifer-deck-test%2Fbuilt%3A1&labels=%7B%22jennifer-deck-test%22%3A%221%22%7D": progress(BUILD_REPLY),
-        "POST /v1.56/build?rm=1&forcerm=1&t=jennifer-deck-test%2Fbad%3A1&dockerfile=build%2FDockerfile": progress(BUILD_FAILED_REPLY),
-        "POST /v1.56/build?rm=1&forcerm=1": progress('{"stream":"Successfully built 151b49d75c5e\n"}')
+        "POST /v1.56/build?rm=1&forcerm=1&t=jennifer-deck-test%2Fbuilt%3A1&labels=" +
+            "%7B%22jennifer-deck-test%22%3A%221%22%7D": progress(BUILD_REPLY),
+        "POST /v1.56/build?rm=1&forcerm=1&t=jennifer-deck-test%2Fbad%3A1&dockerfile=" +
+            "build%2FDockerfile": progress(BUILD_FAILED_REPLY),
+        "POST /v1.56/build?rm=1&forcerm=1": progress('{"stream":"Successfully built ' +
+            '151b49d75c5e\n"}')
     });
     def c as Client init fakeClient($f);
     def ctx as list of archive.Entry init [
@@ -313,7 +328,9 @@ func testBuild() {
     def seen as list of string init stopFake($f);
     testing.assertEqual(
         $seen[0],
-        "POST /v1.56/build?rm=1&forcerm=1&t=jennifer-deck-test%2Fbuilt%3A1&labels=%7B%22jennifer-deck-test%22%3A%221%22%7D|" +
-            "Content-Type=application/x-tar|tar:Dockerfile=FROM alpine:3.22\nCOPY hello.txt /hello.txt\n" +
+        "POST /v1.56/build?rm=1&forcerm=1&t=jennifer-deck-test%2Fbuilt%3A1&labels=" +
+            "%7B%22jennifer-deck-test%22%3A%221%22%7D|" +
+            "Content-Type=application/x-tar|tar:Dockerfile=FROM alpine:3.22\nCOPY hello.txt " +
+            "/hello.txt\n" +
             "CMD [\"cat\",\"/hello.txt\"]\n;hello.txt=hi\n");
 }

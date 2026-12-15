@@ -14,4 +14,4 @@ homepage = "https://github.com/deckyard/deck-docker"
 manual = "https://deckyard.github.io/deck-docker/"
 
 [engines]
-jennifer = ">=0.28.0"
+jennifer = ">=0.29.0"

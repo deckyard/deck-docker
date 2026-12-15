@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # docker - white-box tests for the system topic. Spliced into docker_test.j
 # via include.
@@ -66,14 +66,18 @@ func testPrune() {
     def f as Fake init startFake({
         "POST /v1.56/containers/prune": answer(
             200,
-            '{"ContainersDeleted":["5604e750c4e9d9f2463f9e31be0852013c8a8d5790a619435e3505670bfa9996"],"SpaceReclaimed":4096}'),
+            '{"ContainersDeleted":' +
+                '["5604e750c4e9d9f2463f9e31be0852013c8a8d5790a619435e3505670bfa9996"],' +
+                '"SpaceReclaimed":4096}'),
         "POST /v1.56/networks/prune": answer(200, '{"NetworksDeleted":null}'),
         "POST /v1.56/volumes/prune": answer(
             200,
             '{"VolumesDeleted":["jdeck-vol1"],"SpaceReclaimed":0}'),
         "POST /v1.56/images/prune": answer(
             200,
-            '{"ImagesDeleted":[{"Untagged":"jennifer-deck-test/built:1"},{"Deleted":"sha256:151b49d75c5eacdf01039bda0a276a70b7aa76b3372b3a7490df3983d8733d5b"}],"SpaceReclaimed":12}'),
+            '{"ImagesDeleted":[{"Untagged":"jennifer-deck-test/built:1"},{"Deleted":' +
+                '"sha256:151b49d75c5eacdf01039bda0a276a70b7aa76b3372b3a7490df3983d8733d5b"}],' +
+                '"SpaceReclaimed":12}'),
         "POST /v1.56/build/prune": answer(200, '{"CachesDeleted":null,"SpaceReclaimed":0}')
     });
     def c as Client init fakeClient($f);
@@ -108,6 +112,7 @@ func testPrune() {
         "POST /v1.56/containers/prune?filters=%7B%22label%22%3A%5B%22jennifer-deck-test%22%5D%7D|");
     testing.assertEqual(
         $seen[2],
-        "POST /v1.56/volumes/prune?filters=%7B%22label%22%3A%5B%22jennifer-deck-test%22%5D%2C%22all%22%3A%5B%22true%22%5D%7D|");
+        "POST /v1.56/volumes/prune?filters=" +
+            "%7B%22label%22%3A%5B%22jennifer-deck-test%22%5D%2C%22all%22%3A%5B%22true%22%5D%7D|");
     testing.assertEqual($seen[4], "POST /v1.56/build/prune|");
 }

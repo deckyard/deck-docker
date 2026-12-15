@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # docker - white-box tests for the containers topic. Spliced into
 # docker_test.j via include.
@@ -46,11 +46,14 @@ func testSpecBody() {
     $s = withRestartPolicy($s, "on-failure", 3);
     $s = withAutoRemove($s, true);
     $s = withExtra($s, json.decode('{"HostConfig":{"Memory":268435456},"StopSignal":"SIGINT"}'));
-    def want as string init '{"Image":"alpine:3.22","Cmd":["sleep","300"],"Entrypoint":["/bin/sh","-c"],' +
-        '"Env":["A=1"],"Labels":{"jennifer-deck-test":"1"},"WorkingDir":"/srv","User":"1000:1000","Tty":true,' +
+    def want as string init '{"Image":"alpine:3.22","Cmd":["sleep","300"],' +
+        '"Entrypoint":["/bin/sh","-c"],' +
+        '"Env":["A=1"],"Labels":{"jennifer-deck-test":"1"},"WorkingDir":"/srv",' +
+        '"User":"1000:1000","Tty":true,' +
         '"ExposedPorts":{"80/tcp":{},"53/udp":{}},"HostConfig":{"PortBindings":{"80/tcp":[' +
         '{"HostIp":"127.0.0.1","HostPort":"23751"},{"HostIp":"::1","HostPort":"23751"}],' +
-        '"53/udp":[{"HostIp":"","HostPort":""}]},"Binds":["/srv/data:/data:ro","shop-data:/var/lib/shop"],' +
+        '"53/udp":[{"HostIp":"","HostPort":""}]},"Binds":["/srv/data:/data:ro",' +
+        '"shop-data:/var/lib/shop"],' +
         '"NetworkMode":"jdeck-net1","RestartPolicy":{"Name":"on-failure","MaximumRetryCount":3},' +
         '"AutoRemove":true,"Memory":268435456},"StopSignal":"SIGINT"}';
     testing.assertEqual(json.encode(createBody($s)), $want);
@@ -328,7 +331,8 @@ func testCreateRefused() {
         testing.assertEqual($e.status, 404);
         testing.assertEqual(
             $e.message,
-            "docker: create container \"jdeck-rec2\": No such image: nosuch-image-jdeck:1 (HTTP 404)");
+            "docker: create container \"jdeck-rec2\": No such image: nosuch-image-jdeck:1 " +
+                "(HTTP 404)");
     }
     stopFake($f);
 }
@@ -380,7 +384,8 @@ func testListAndInspect() {
     def seen as list of string init stopFake($f);
     testing.assertEqual(
         $seen[0],
-        "GET /v1.56/containers/json?all=1&filters=%7B%22label%22%3A%5B%22jennifer-deck-test%22%5D%7D|");
+        "GET /v1.56/containers/json?all=1&filters=" +
+            "%7B%22label%22%3A%5B%22jennifer-deck-test%22%5D%7D|");
 }
 
 func testLogFraming() {
@@ -425,11 +430,14 @@ func testLogs() {
     def f as Fake init startFake({
         "GET /v1.56/containers/jdeck-rec1/logs": muxed(frame(1, "out\n") + frame(2, "err\n") +
             frame(1, "two\n")),
-        "GET /v1.56/containers/tty/logs": "200\nContent-Type: application/vnd.docker.raw-stream\n\nhello\r\n",
-        "GET /v1.41/containers/old/logs": "200\nContent-Type: application/vnd.docker.raw-stream\n\n" +
+        "GET /v1.56/containers/tty/logs": "200\nContent-Type: application/vnd.docker.raw-stream\n" +
+            "\nhello\r\n",
+        "GET /v1.41/containers/old/logs": "200\nContent-Type: " +
+            "application/vnd.docker.raw-stream\n\n" +
             frame(2, "e\n"),
         "GET /v1.41/containers/old/json": answer(200, '{"Id":"x","Config":{"Tty":false}}'),
-        "GET /v1.56/containers/bin/logs": "200\nContent-Type: application/vnd.docker.raw-stream\n\nhex:ff0a"
+        "GET /v1.56/containers/bin/logs": "200\nContent-Type: application/vnd.docker.raw-stream\n" +
+            "\nhex:ff0a"
     });
     def c as Client init fakeClient($f);
     def l as Logs init logs($c, "jdeck-rec1", []);
@@ -503,7 +511,9 @@ func testStats() {
     def seen as list of string init stopFake($f);
     testing.assertEqual($seen[0], "GET /v1.56/containers/jdeck-rec5/stats?stream=0|");
     # a one-shot sample has no previous one: no CPU share
-    def one as Stats init statsOf(json.decode('{"cpu_stats":{"cpu_usage":{"total_usage":5,"percpu_usage":[1,2]},"system_cpu_usage":9},"precpu_stats":{"cpu_usage":{"total_usage":0}}}'));
+    def one as Stats init statsOf(json.decode('{"cpu_stats":{"cpu_usage":{"total_usage":5,' +
+        '"percpu_usage":[1,2]},"system_cpu_usage":9},' +
+        '"precpu_stats":{"cpu_usage":{"total_usage":0}}}'));
     testing.assertEqual($one.cpuPercent, 0.0);
     testing.assertEqual($one.onlineCpus, 2);
 }

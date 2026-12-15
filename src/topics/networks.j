@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # docker - networks: create, remove, list, inspect, connect and disconnect
 # containers. Spliced into docker.j via include.
@@ -85,7 +85,7 @@ export func createNetwork(
     c as Client,
     name as string,
     driver as string,
-    labels as map of string to string) {
+    labels as map of string to string) as string {
     checkRef($name, "a network");
     checkLabels($labels);
     def body as json.Value init json.map({"Name": $name});
@@ -118,9 +118,10 @@ export func createNetwork(
  *
  * @param c {Client} the client
  * @param ref {string} its id or name
- * @throws {DockerError} kind "docker" when there is no such network (404) or a container is still on it (Docker 403, Podman 500)
+ * @throws {DockerError} kind "docker" when there is no such network (404) or a container is still
+ *   on it (Docker 403, Podman 500)
  */
-export func removeNetwork(c as Client, ref as string) {
+export func removeNetwork(c as Client, ref as string) as null {
     checkRef($ref, "a network");
     command($c, "DELETE", "/networks/" + $ref, "", $c.timeoutMs, "remove network " + shown($ref));
 }
@@ -129,11 +130,12 @@ export func removeNetwork(c as Client, ref as string) {
  * The networks, optionally filtered.
  *
  * @param c {Client} the client
- * @param filters {list of string} such as `label=app=shop`, `driver=bridge`, `name=backend` or `dangling=true`
+ * @param filters {list of string} such as `label=app=shop`, `driver=bridge`, `name=backend` or
+ *   `dangling=true`
  * @return {list of Network} the networks (without their containers: `inspectNetwork` has those)
  * @throws {DockerError} kind "docker" when a filter is malformed or the daemon refuses it (400)
  */
-export func networks(c as Client, filters as list of string) {
+export func networks(c as Client, filters as list of string) as list of Network {
     def v as json.Value init request(
         $c,
         "GET",
@@ -156,7 +158,7 @@ export func networks(c as Client, filters as list of string) {
  * @return {Network} the network
  * @throws {DockerError} kind "docker" when there is no such network (404)
  */
-export func inspectNetwork(c as Client, ref as string) {
+export func inspectNetwork(c as Client, ref as string) as Network {
     checkRef($ref, "a network");
     def v as json.Value init request(
         $c,
@@ -175,13 +177,14 @@ export func inspectNetwork(c as Client, ref as string) {
  * @param network {string} the network's id or name
  * @param container {string} the container's id or name
  * @param aliases {list of string} more names the container answers to on this network
- * @throws {DockerError} kind "docker" when there is no such network or container (404), or the container is already on it (403 or 409)
+ * @throws {DockerError} kind "docker" when there is no such network or container (404), or the
+ *   container is already on it (403 or 409)
  */
 export func connectNetwork(
     c as Client,
     network as string,
     container as string,
-    aliases as list of string) {
+    aliases as list of string) as null {
     checkRef($network, "a network");
     checkRef($container, "a container");
     def body as json.Value init json.map({"Container": $container});
@@ -209,9 +212,14 @@ export func connectNetwork(
  * @param network {string} the network's id or name
  * @param container {string} the container's id or name
  * @param force {bool} also when the container is not running
- * @throws {DockerError} kind "docker" when there is no such network or container (404), or the container is not on it (500, Docker and Podman)
+ * @throws {DockerError} kind "docker" when there is no such network or container (404), or the
+ *   container is not on it (500, Docker and Podman)
  */
-export func disconnectNetwork(c as Client, network as string, container as string, force as bool) {
+export func disconnectNetwork(
+    c as Client,
+    network as string,
+    container as string,
+    force as bool) as null {
     checkRef($network, "a network");
     checkRef($container, "a container");
     def body as json.Value init json.map({"Container": $container});

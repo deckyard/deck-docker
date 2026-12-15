@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # docker - images: pull, tag, remove, build (a tar context from `archive`),
 # lists and inspection, and the JSON-lines progress that pull and build
@@ -64,8 +64,13 @@ export def struct ImageInfo {
  * What a pull ended with.
  *
  * @field image {string} the reference pulled, with its tag
- * @field digest {string} the manifest digest, such as `sha256:...`: from the progress (Docker), from the reference when it named one, else the first of the image's `RepoDigests` for the repository (one inspect, Podman: there the platform's manifest digest, where Docker names the index; both pull the same image); `""` when none of them has it
- * @field status {string} Docker's last `Status:` line, such as `Status: Downloaded newer image for busybox:1.37` or `Status: Image is up to date for ...`; `pulled` when the daemon sent none (Podman)
+ * @field digest {string} the manifest digest, such as `sha256:...`: from the progress (Docker),
+ *   from the reference when it named one, else the first of the image's `RepoDigests` for the
+ *   repository (one inspect, Podman: there the platform's manifest digest, where Docker names the
+ *   index; both pull the same image); `""` when none of them has it
+ * @field status {string} Docker's last `Status:` line, such as
+ *   `Status: Downloaded newer image for busybox:1.37` or `Status: Image is up to date for ...`;
+ *   `pulled` when the daemon sent none (Podman)
  * @field lines {int} how many progress lines the daemon sent
  */
 export def struct Pulled {
@@ -141,14 +146,18 @@ func progressLines(r as http.BytesResponse, what as string) {
  * @param c {Client} the client
  * @param ref {string} `repository[:tag][@digest]`; without a tag, `latest` (never every tag)
  * @param platform {string} such as `linux/arm64`, `""` for the daemon's own
- * @return {Pulled} the outcome; when the progress had no digest (Podman) the deck inspects the image once for it
- * @throws {DockerError} kind "docker" when the reference is malformed, the image or tag does not exist (404; Podman 403 for a repository that does not exist), the registry refuses, or the pull fails part way (status 200, the daemon's error in `detail`)
- * @throws {Error} kind "timeout" when it takes longer than the long timeout; kind "limit" when the progress is over the stream cap
+ * @return {Pulled} the outcome; when the progress had no digest (Podman) the deck inspects the
+ *   image once for it
+ * @throws {DockerError} kind "docker" when the reference is malformed, the image or tag does not
+ *   exist (404; Podman 403 for a repository that does not exist), the registry refuses, or the pull
+ *   fails part way (status 200, the daemon's error in `detail`)
+ * @throws {Error} kind "timeout" when it takes longer than the long timeout; kind "limit" when the
+ *   progress is over the stream cap
  * @example
  *   def p as docker.Pulled init docker.pull($c, "busybox:1.37", "");
  *   io.printf("%s\n", $p.status);
  */
-export func pull(c as Client, ref as string, platform as string) {
+export func pull(c as Client, ref as string, platform as string) as Pulled {
     def parts as list of string init refParts($ref);
     def tag as string init $parts[1];
     if ($parts[2] != "") {
@@ -233,7 +242,8 @@ func fullRepo(repo as string) {
 /**
  * The digest of a repository among an image's `RepoDigests`.
  *
- * @param digests {list of string} entries such as `busybox@sha256:...` (Docker) or `docker.io/library/busybox@sha256:...` (Podman)
+ * @param digests {list of string} entries such as `busybox@sha256:...` (Docker) or
+ *   `docker.io/library/busybox@sha256:...` (Podman)
  * @param repo {string} the repository pulled
  * @return {string} the digest, `""` when no entry is for that repository
  */
@@ -257,7 +267,7 @@ func digestFor(digests as list of string, repo as string) {
  * @param tag {string} the new tag, such as `1.2.0`
  * @throws {DockerError} kind "docker" when a name is malformed or there is no such image (404)
  */
-export func tagImage(c as Client, source as string, repo as string, tag as string) {
+export func tagImage(c as Client, source as string, repo as string, tag as string) as null {
     checkImage($source);
     checkRepo($repo);
     checkTag($tag);
@@ -278,9 +288,10 @@ export func tagImage(c as Client, source as string, repo as string, tag as strin
  * @param ref {string} the image's id or reference
  * @param force {bool} also when a stopped container uses it, or by id with several tags
  * @return {list of string} what happened, `untagged <name>` and `deleted <id>` lines
- * @throws {DockerError} kind "docker" when there is no such image (404) or a container uses it (409)
+ * @throws {DockerError} kind "docker" when there is no such image (404) or a container uses it
+ *   (409)
  */
-export func removeImage(c as Client, ref as string, force as bool) {
+export func removeImage(c as Client, ref as string, force as bool) as list of string {
     checkImage($ref);
     def what as string init "remove image " + shown($ref);
     def v as json.Value init request(
@@ -351,7 +362,7 @@ func imageAt(v as json.Value, at as string) {
  * @return {list of Image} the images
  * @throws {DockerError} kind "docker" when a filter is malformed or the daemon refuses it (400)
  */
-export func images(c as Client, all as bool, filters as list of string) {
+export func images(c as Client, all as bool, filters as list of string) as list of Image {
     def query as list of string init ["all=" + flag($all)];
     for (def f in filterParam($filters)) {
         $query[] = $f;
@@ -378,7 +389,7 @@ export func images(c as Client, all as bool, filters as list of string) {
  * @return {ImageInfo} the image
  * @throws {DockerError} kind "docker" when there is no such image (404)
  */
-export func inspectImage(c as Client, ref as string) {
+export func inspectImage(c as Client, ref as string) as ImageInfo {
     checkImage($ref);
     def v as json.Value init request(
         $c,
@@ -414,12 +425,22 @@ export func inspectImage(c as Client, ref as string) {
  * @param files {list of archive.Entry} the context: `Dockerfile` and every file it copies
  * @param tag {string} the new image's `repository[:tag]`, `""` for none
  * @param labels {map of string to string} labels for the image
- * @param query {list of string} more build parameters, such as `dockerfile=build/Dockerfile`, `buildargs=<json>`, `target=final`, `pull=1`, `nocache=1`
+ * @param query {list of string} more build parameters, such as `dockerfile=build/Dockerfile`,
+ *   `buildargs=<json>`, `target=final`, `pull=1`, `nocache=1`
  * @return {Built} the image id and the output
- * @throws {DockerError} kind "docker" when the context is empty, a name is malformed, or the build fails (status 200, the failing step in `detail`)
- * @throws {Error} kind "timeout" when it takes longer than the long timeout; kind "limit" when the output is over the stream cap
+ * @throws {DockerError} kind "docker" when the context is empty, a name is malformed, or the build
+ *   fails (status 200, the failing step in `detail`)
+ * @throws {Error} kind "timeout" when it takes longer than the long timeout; kind "limit" when the
+ *   output is over the stream cap
  * @example
- *   def ctx as list of archive.Entry init [archive.Entry{name: "Dockerfile", data: encoding.encode("utf-8", "FROM alpine:3.22\n"), mode: 0o644, mtime: 0}];
+ *   def ctx as list of archive.Entry init [
+ *       archive.Entry{
+ *           name: "Dockerfile",
+ *           data: encoding.encode("utf-8", "FROM alpine:3.22\n"),
+ *           mode: 0o644,
+ *           mtime: 0
+ *       }
+ *   ];
  *   def b as docker.Built init docker.build($c, $ctx, "example/app:1", {}, []);
  */
 export func build(
@@ -427,7 +448,7 @@ export func build(
     files as list of archive.Entry,
     tag as string,
     labels as map of string to string,
-    query as list of string) {
+    query as list of string) as Built {
     if (len($files) == 0) {
         fail("build: the context has no files");
     }

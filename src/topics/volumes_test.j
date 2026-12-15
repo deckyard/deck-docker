@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # docker - white-box tests for the volumes topic. Spliced into docker_test.j
 # via include.
@@ -53,7 +53,8 @@ func testVolumes() {
     def seen as list of string init stopFake($f);
     testing.assertEqual(
         $seen[0],
-        'POST /v1.56/volumes/create|Content-Type=application/json|{"Name":"jdeck-vol1","Driver":"local","Labels":{"jennifer-deck-test":"1"}}');
+        'POST /v1.56/volumes/create|Content-Type=application/json|{"Name":"jdeck-vol1",' +
+            '"Driver":"local","Labels":{"jennifer-deck-test":"1"}}');
     testing.assertEqual(
         $seen[1],
         'POST /v1.56/volumes/create|Content-Type=application/json|{"Name":"jdeck-vol2"}');

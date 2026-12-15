@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # docker - white-box tests for the core topic, and the fake daemon the other
 # overlays use. Spliced into docker_test.j via include.
@@ -70,7 +70,8 @@ func seenBody(req as httpd.Request) {
  *
  * @param srv {httpd.Server} the server
  * @param answers {map of string to string} the answers
- * @return {list of string} each request as `METHOD path?query|header=value|...|body`, with the headers Content-Type, Authorization and X-Registry-Auth when sent
+ * @return {list of string} each request as `METHOD path?query|header=value|...|body`, with the
+ *   headers Content-Type, Authorization and X-Registry-Auth when sent
  */
 func serveFake(srv as httpd.Server, answers as map of string to string) {
     def seen as list of string init [];
@@ -366,7 +367,8 @@ func testNegotiate() {
 func testErrorAnswers() {
     def f as Fake init startFake({
         "GET /v1.56/containers/nope/json": answer(404, '{"message":"No such container: nope"}'),
-        "GET /v1.56/info": "400\nContent-Type: text/plain; charset=utf-8\n\nclient version 1.56 is too new. Maximum supported API version is 1.47\n",
+        "GET /v1.56/info": "400\nContent-Type: text/plain; charset=utf-8\n\nclient version 1.56 " +
+            "is too new. Maximum supported API version is 1.47\n",
         "GET /v1.56/volumes": "502\nContent-Type: text/html\n\n<html>bad gateway</html>",
         "GET /v1.56/networks": "401\n\n",
         "GET /v1.56/images/json": answer(200, '{"not":"a list"}'),
@@ -714,7 +716,8 @@ func testCall() {
 }
 
 func testJsonReaders() {
-    def v as json.Value init json.decode('{"s":"x","i":3,"b":true,"l":["a","b"],"m":{"k":"v","a/b":"c"},"n":null,"f":1.5}');
+    def v as json.Value init json.decode('{"s":"x","i":3,"b":true,"l":["a","b"],"m":{"k":"v",' +
+        '"a/b":"c"},"n":null,"f":1.5}');
     testing.assertEqual(textAt($v, "/s"), "x");
     testing.assertEqual(textAt($v, "/n"), "");
     testing.assertEqual(textAt($v, "/missing"), "");

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # docker - containers: the spec a container is created from, the lifecycle
 # (create, start, stop, restart, kill, remove, wait), lists and inspection,
@@ -34,11 +34,14 @@ export def struct PortBinding {
  * @field tty {bool} whether the container gets a terminal (its logs are then one unframed stream)
  * @field ports {list of PortBinding} published ports
  * @field binds {list of string} bind mounts and volumes as `source:target[:ro]`
- * @field networkMode {string} `bridge`, `host`, `none`, `container:<ref>` or a network name; `""` for the default
- * @field restartPolicy {string} `no`, `always`, `unless-stopped` or `on-failure`; `""` for the default
+ * @field networkMode {string} `bridge`, `host`, `none`, `container:<ref>` or a network name; `""`
+ *   for the default
+ * @field restartPolicy {string} `no`, `always`, `unless-stopped` or `on-failure`; `""` for the
+ *   default
  * @field maxRetries {int} how often `on-failure` restarts, 0 for no limit
  * @field autoRemove {bool} whether the daemon removes the container when it exits
- * @field extra {json.Value} more of the create body, merged over the rest (RFC 7386), JSON `null` for none
+ * @field extra {json.Value} more of the create body, merged over the rest (RFC 7386), JSON `null`
+ *   for none
  */
 export def struct ContainerSpec {
     image as string,
@@ -83,7 +86,8 @@ export def struct Port {
  * @field imageId {string} the image id
  * @field command {string} the command line
  * @field created {int} when it was created, Unix seconds
- * @field state {string} `created`, `running`, `paused`, `restarting`, `exited`, `removing` or `dead`
+ * @field state {string} `created`, `running`, `paused`, `restarting`, `exited`, `removing` or
+ *   `dead`
  * @field status {string} the human status, such as `Up 2 hours` or `Exited (0) 5 minutes ago`
  * @field labels {map of string to string} its labels
  * @field ports {list of Port} its ports
@@ -112,7 +116,8 @@ export def struct Container {
  * @field image {string} the image as it was given
  * @field imageId {string} the image id
  * @field created {string} when it was created, RFC 3339
- * @field status {string} `created`, `running`, `paused`, `restarting`, `exited`, `removing` or `dead`
+ * @field status {string} `created`, `running`, `paused`, `restarting`, `exited`, `removing` or
+ *   `dead`
  * @field running {bool} whether it runs
  * @field paused {bool} whether it is paused
  * @field exitCode {int} the last exit code
@@ -154,7 +159,8 @@ export def struct ContainerInfo {
 /**
  * One frame of a container's log: a piece of one stream.
  *
- * @field stream {string} `stdout` or `stderr` (`stdout` for every frame of a container with a terminal)
+ * @field stream {string} `stdout` or `stderr` (`stdout` for every frame of a container with a
+ *   terminal)
  * @field data {bytes} the bytes written
  */
 export def struct LogFrame {
@@ -166,7 +172,8 @@ export def struct LogFrame {
  * A container's log as text.
  *
  * @field stdout {string} what it wrote to standard output
- * @field stderr {string} what it wrote to standard error (`""` for a container with a terminal: both go to `stdout`)
+ * @field stderr {string} what it wrote to standard error (`""` for a container with a terminal:
+ *   both go to `stdout`)
  * @field tty {bool} whether the log came unframed, from a container with a terminal
  */
 export def struct Logs {
@@ -179,7 +186,8 @@ export def struct Logs {
  * A container's resource use, one sample.
  *
  * @field read {string} when the sample was taken, RFC 3339
- * @field cpuPercent {float} CPU use since the previous sample, 100 per busy CPU (as `docker stats` shows it); 0.0 when the daemon sent no previous sample
+ * @field cpuPercent {float} CPU use since the previous sample, 100 per busy CPU (as `docker stats`
+ *   shows it); 0.0 when the daemon sent no previous sample
  * @field onlineCpus {int} the CPUs the container can use
  * @field memoryUsage {int} memory in use, bytes, without the page cache
  * @field memoryLimit {int} the memory limit, bytes
@@ -206,7 +214,8 @@ export def struct Stats {
  * @field id {string} the exec id
  * @field containerId {string} the container it runs in
  * @field running {bool} whether it still runs
- * @field exitCode {int} its exit code once it ended (0 before; the raw `ExitCode` is null until then on Docker)
+ * @field exitCode {int} its exit code once it ended (0 before; the raw `ExitCode` is null until
+ *   then on Docker)
  * @field pid {int} its process on the host (Podman: 0 once it ended)
  * @field cmd {list of string} the command (entrypoint and arguments)
  * @field raw {json.Value} the whole answer
@@ -229,9 +238,11 @@ export def struct Exec {
  * @return {ContainerSpec} the spec
  * @throws {DockerError} kind "docker" when the image reference is malformed
  * @example
- *   def s as docker.ContainerSpec init docker.withCmd(docker.containerSpec("alpine:3.22"), ["sleep", "60"]);
+ *   def s as docker.ContainerSpec init docker.withCmd(
+ *       docker.containerSpec("alpine:3.22"),
+ *       ["sleep", "60"]);
  */
-export func containerSpec(image as string) {
+export func containerSpec(image as string) as ContainerSpec {
     checkImage($image);
     return ContainerSpec{
         image: $image,
@@ -259,7 +270,7 @@ export func containerSpec(image as string) {
  * @param cmd {list of string} the command and its arguments, empty for the image's
  * @return {ContainerSpec} the spec
  */
-export func withCmd(spec as ContainerSpec, cmd as list of string) {
+export func withCmd(spec as ContainerSpec, cmd as list of string) as ContainerSpec {
     checkNoNul($cmd, "the command");
     $spec.cmd = $cmd;
     return $spec;
@@ -272,7 +283,7 @@ export func withCmd(spec as ContainerSpec, cmd as list of string) {
  * @param entrypoint {list of string} the entrypoint, empty for the image's
  * @return {ContainerSpec} the spec
  */
-export func withEntrypoint(spec as ContainerSpec, entrypoint as list of string) {
+export func withEntrypoint(spec as ContainerSpec, entrypoint as list of string) as ContainerSpec {
     checkNoNul($entrypoint, "the entrypoint");
     $spec.entrypoint = $entrypoint;
     return $spec;
@@ -285,7 +296,7 @@ export func withEntrypoint(spec as ContainerSpec, entrypoint as list of string) 
  * @param env {map of string to string} name -> value
  * @return {ContainerSpec} the spec
  */
-export func withEnv(spec as ContainerSpec, env as map of string to string) {
+export func withEnv(spec as ContainerSpec, env as map of string to string) as ContainerSpec {
     envList($env);
     $spec.env = $env;
     return $spec;
@@ -298,7 +309,7 @@ export func withEnv(spec as ContainerSpec, env as map of string to string) {
  * @param labels {map of string to string} key -> value
  * @return {ContainerSpec} the spec
  */
-export func withLabels(spec as ContainerSpec, labels as map of string to string) {
+export func withLabels(spec as ContainerSpec, labels as map of string to string) as ContainerSpec {
     checkLabels($labels);
     $spec.labels = $labels;
     return $spec;
@@ -311,7 +322,7 @@ export func withLabels(spec as ContainerSpec, labels as map of string to string)
  * @param dir {string} an absolute path in the container
  * @return {ContainerSpec} the spec
  */
-export func withWorkingDir(spec as ContainerSpec, dir as string) {
+export func withWorkingDir(spec as ContainerSpec, dir as string) as ContainerSpec {
     if (not strings.startsWith($dir, "/") or regex.matches('[\x00-\x1f\x7f]', $dir)) {
         fail("a working directory is an absolute path, got " + shown($dir));
     }
@@ -326,7 +337,7 @@ export func withWorkingDir(spec as ContainerSpec, dir as string) {
  * @param user {string} `name`, `uid`, `name:group` or `uid:gid`
  * @return {ContainerSpec} the spec
  */
-export func withUser(spec as ContainerSpec, user as string) {
+export func withUser(spec as ContainerSpec, user as string) as ContainerSpec {
     if (not regex.matches('^[A-Za-z0-9_][A-Za-z0-9_.-]*(:[A-Za-z0-9_][A-Za-z0-9_.-]*)?$', $user) or
         len($user) > 128) {
         fail("a user is name, uid, name:group or uid:gid, got " + shown($user));
@@ -343,7 +354,7 @@ export func withUser(spec as ContainerSpec, user as string) {
  * @param tty {bool} whether to allocate a terminal
  * @return {ContainerSpec} the spec
  */
-export func withTty(spec as ContainerSpec, tty as bool) {
+export func withTty(spec as ContainerSpec, tty as bool) as ContainerSpec {
     $spec.tty = $tty;
     return $spec;
 }
@@ -370,17 +381,19 @@ func portKey(port as string) {
  * The spec publishing a container port on the host.
  *
  * @param spec {ContainerSpec} the spec
- * @param containerPort {string} the port in the container, such as `80` or `53/udp` (tcp when no protocol is given)
+ * @param containerPort {string} the port in the container, such as `80` or `53/udp` (tcp when no
+ *   protocol is given)
  * @param hostIp {string} the host address to bind, such as `127.0.0.1`; `""` for every address
  * @param hostPort {int} 1 to 65535, or 0 for a port the daemon picks
  * @return {ContainerSpec} the spec
- * @throws {DockerError} kind "docker" when a port is out of range or the address is not an IP address
+ * @throws {DockerError} kind "docker" when a port is out of range or the address is not an IP
+ *   address
  */
 export func withPort(
     spec as ContainerSpec,
     containerPort as string,
     hostIp as string,
-    hostPort as int) {
+    hostPort as int) as ContainerSpec {
     def key as string init portKey($containerPort);
     checkRange($hostPort, 0, 65535, "a host port");
     if ($hostIp != "") {
@@ -402,9 +415,14 @@ export func withPort(
  * @param target {string} the absolute path in the container
  * @param readOnly {bool} whether the mount is read-only
  * @return {ContainerSpec} the spec
- * @throws {DockerError} kind "docker" when the source is neither an absolute path nor a volume name, or the target is not absolute; neither may hold `:`
+ * @throws {DockerError} kind "docker" when the source is neither an absolute path nor a volume
+ *   name, or the target is not absolute; neither may hold `:`
  */
-export func withBind(spec as ContainerSpec, source as string, target as string, readOnly as bool) {
+export func withBind(
+    spec as ContainerSpec,
+    source as string,
+    target as string,
+    readOnly as bool) as ContainerSpec {
     def path as string init '^/[^:\x00-\x1f\x7f]*$';
     if (not regex.matches($path, $source) and
         (len($source) > MAX_NAME or not regex.matches(NEW_NAME, $source))) {
@@ -429,7 +447,7 @@ export func withBind(spec as ContainerSpec, source as string, target as string, 
  * @param mode {string} `bridge`, `host`, `none`, `container:<ref>` or a network's name or id
  * @return {ContainerSpec} the spec
  */
-export func withNetworkMode(spec as ContainerSpec, mode as string) {
+export func withNetworkMode(spec as ContainerSpec, mode as string) as ContainerSpec {
     def name as string init $mode;
     if (strings.startsWith($name, "container:")) {
         $name = $name[10..];
@@ -447,7 +465,10 @@ export func withNetworkMode(spec as ContainerSpec, mode as string) {
  * @param maxRetries {int} for `on-failure`, how often to restart (0 for no limit); 0 otherwise
  * @return {ContainerSpec} the spec
  */
-export func withRestartPolicy(spec as ContainerSpec, policy as string, maxRetries as int) {
+export func withRestartPolicy(
+    spec as ContainerSpec,
+    policy as string,
+    maxRetries as int) as ContainerSpec {
     if (not lists.contains(["no", "always", "unless-stopped", "on-failure"], $policy)) {
         fail("a restart policy is no, always, unless-stopped or on-failure, got " + shown($policy));
     }
@@ -467,7 +488,7 @@ export func withRestartPolicy(spec as ContainerSpec, policy as string, maxRetrie
  * @param autoRemove {bool} whether the daemon removes the container once it exits
  * @return {ContainerSpec} the spec
  */
-export func withAutoRemove(spec as ContainerSpec, autoRemove as bool) {
+export func withAutoRemove(spec as ContainerSpec, autoRemove as bool) as ContainerSpec {
     $spec.autoRemove = $autoRemove;
     return $spec;
 }
@@ -481,7 +502,7 @@ export func withAutoRemove(spec as ContainerSpec, autoRemove as bool) {
  * @param extra {json.Value} a JSON map, such as `{"HostConfig": {"Memory": 268435456}}`
  * @return {ContainerSpec} the spec
  */
-export func withExtra(spec as ContainerSpec, extra as json.Value) {
+export func withExtra(spec as ContainerSpec, extra as json.Value) as ContainerSpec {
     if (json.typeOf($extra) != "map") {
         fail("the extra create body is a JSON map, got a " + json.typeOf($extra));
     }
@@ -572,11 +593,12 @@ func createBody(spec as ContainerSpec) {
  * @param name {string} the container's name, `""` for one the daemon makes up
  * @param spec {ContainerSpec} the spec
  * @return {string} the container's id
- * @throws {DockerError} kind "docker" when the name or spec is malformed, the image is not on the daemon (status 404: `pull` it first), the name is taken (409), or the request fails
+ * @throws {DockerError} kind "docker" when the name or spec is malformed, the image is not on the
+ *   daemon (status 404: `pull` it first), the name is taken (409), or the request fails
  * @example
  *   def id as string init docker.createContainer($c, "web", $spec);
  */
-export func createContainer(c as Client, name as string, spec as ContainerSpec) {
+export func createContainer(c as Client, name as string, spec as ContainerSpec) as string {
     def query as list of string init [];
     if ($name != "") {
         checkNewName($name, "a container");
@@ -609,7 +631,7 @@ export func createContainer(c as Client, name as string, spec as ContainerSpec) 
  * @return {bool} false when it was already running
  * @throws {DockerError} kind "docker" when there is no such container (404) or it cannot start
  */
-export func startContainer(c as Client, ref as string) {
+export func startContainer(c as Client, ref as string) as bool {
     checkRef($ref, "a container");
     return command(
         $c,
@@ -665,12 +687,14 @@ func stopDeadline(c as Client, grace as int) {
  *
  * @param c {Client} the client
  * @param ref {string} the container's id or name
- * @param seconds {int} the grace period, 0 to 3600 seconds; -1 for the container's own (10 s unless it set one)
+ * @param seconds {int} the grace period, 0 to 3600 seconds; -1 for the container's own (10 s unless
+ *   it set one)
  * @return {bool} false when it was not running
  * @throws {DockerError} kind "docker" when there is no such container (404)
- * @throws {Error} kind "timeout" when it has not stopped within the grace period plus the client's timeout
+ * @throws {Error} kind "timeout" when it has not stopped within the grace period plus the client's
+ *   timeout
  */
-export func stopContainer(c as Client, ref as string, seconds as int) {
+export func stopContainer(c as Client, ref as string, seconds as int) as bool {
     checkRef($ref, "a container");
     checkRange($seconds, -1, 3600, "the grace period");
     def what as string init "stop " + shown($ref);
@@ -694,7 +718,7 @@ export func stopContainer(c as Client, ref as string, seconds as int) {
  * @return {bool} true
  * @throws {DockerError} kind "docker" when there is no such container (404)
  */
-export func restartContainer(c as Client, ref as string, seconds as int) {
+export func restartContainer(c as Client, ref as string, seconds as int) as bool {
     checkRef($ref, "a container");
     checkRange($seconds, -1, 3600, "the grace period");
     def what as string init "restart " + shown($ref);
@@ -714,9 +738,10 @@ export func restartContainer(c as Client, ref as string, seconds as int) {
  * @param c {Client} the client
  * @param ref {string} the container's id or name
  * @param signal {string} a name such as `SIGKILL`, `KILL` or `HUP`, or a number 1 to 64
- * @throws {DockerError} kind "docker" when the signal is malformed or unknown (Docker 400, Podman 500), there is no such container (404) or it is not running (409)
+ * @throws {DockerError} kind "docker" when the signal is malformed or unknown (Docker 400, Podman
+ *   500), there is no such container (404) or it is not running (409)
  */
-export func killContainer(c as Client, ref as string, signal as string) {
+export func killContainer(c as Client, ref as string, signal as string) as null {
     checkRef($ref, "a container");
     if (not regex.matches('^((SIG)?[A-Z][A-Z0-9+-]{0,15}|[1-9]|[1-5][0-9]|6[0-4])$', $signal)) {
         fail("a signal is a name such as SIGKILL or HUP, or a number 1 to 64, got " +
@@ -738,9 +763,10 @@ export func killContainer(c as Client, ref as string, signal as string) {
  * @param ref {string} the container's id or name
  * @param force {bool} kill it first when it runs
  * @param volumes {bool} also remove its anonymous volumes
- * @throws {DockerError} kind "docker" when there is no such container (404) or it runs and `force` is false (Docker 409, Podman 500)
+ * @throws {DockerError} kind "docker" when there is no such container (404) or it runs and `force`
+ *   is false (Docker 409, Podman 500)
  */
-export func removeContainer(c as Client, ref as string, force as bool, volumes as bool) {
+export func removeContainer(c as Client, ref as string, force as bool, volumes as bool) as null {
     checkRef($ref, "a container");
     def path as string init "/containers/" + $ref + "?force=" + flag($force) + "&v=" +
         flag($volumes);
@@ -766,12 +792,14 @@ func flag(b as bool) {
  *
  * @param c {Client} the client
  * @param ref {string} the container's id or name
- * @param condition {string} `not-running` (returns at once for a stopped container), `next-exit` or `removed`
+ * @param condition {string} `not-running` (returns at once for a stopped container), `next-exit` or
+ *   `removed`
  * @return {int} the exit code
- * @throws {DockerError} kind "docker" when there is no such container (404), or the daemon reports an error while waiting (status 200)
+ * @throws {DockerError} kind "docker" when there is no such container (404), or the daemon reports
+ *   an error while waiting (status 200)
  * @throws {Error} kind "timeout" when it does not stop within the long timeout
  */
-export func waitContainer(c as Client, ref as string, condition as string) {
+export func waitContainer(c as Client, ref as string, condition as string) as int {
     checkRef($ref, "a container");
     if (not lists.contains(["not-running", "next-exit", "removed"], $condition)) {
         fail("a wait condition is not-running, next-exit or removed, got " + shown($condition));
@@ -851,7 +879,8 @@ func containerAt(v as json.Value, at as string) {
  *
  * @param c {Client} the client
  * @param all {bool} also the stopped ones (false: only running)
- * @param filters {list of string} `name=value` filters, such as `label=app=web`, `status=exited` or `name=web`
+ * @param filters {list of string} `name=value` filters, such as `label=app=web`, `status=exited` or
+ *   `name=web`
  * @return {list of Container} the containers
  * @throws {DockerError} kind "docker" when a filter is malformed or the daemon refuses it (400)
  * @example
@@ -859,7 +888,7 @@ func containerAt(v as json.Value, at as string) {
  *       io.printf("%s %s\n", $k.name, $k.state);
  *   }
  */
-export func containers(c as Client, all as bool, filters as list of string) {
+export func containers(c as Client, all as bool, filters as list of string) as list of Container {
     def query as list of string init ["all=" + flag($all)];
     for (def f in filterParam($filters)) {
         $query[] = $f;
@@ -886,7 +915,7 @@ export func containers(c as Client, all as bool, filters as list of string) {
  * @return {ContainerInfo} the container
  * @throws {DockerError} kind "docker" when there is no such container (404)
  */
-export func inspectContainer(c as Client, ref as string) {
+export func inspectContainer(c as Client, ref as string) as ContainerInfo {
     checkRef($ref, "a container");
     def v as json.Value init request(
         $c,
@@ -938,7 +967,11 @@ func demux(data as bytes, what as string) {
     def n as int init len($data);
     while ($at < $n) {
         if ($n - $at < 8) {
-            fail(io.sprintf("%s: the log stream ends inside a frame header at byte %d", $what, $at));
+            fail(io.sprintf(
+                "%s: the log stream ends inside a frame header " +
+                    "at byte %d",
+                $what,
+                $at));
         }
         def kind as int init $data[$at];
         if ($data[$at + 1] != 0 or $data[$at + 2] != 0 or $data[$at + 3] != 0 or $kind > 3) {
@@ -981,6 +1014,7 @@ func demux(data as bytes, what as string) {
  */
 func logQuery(query as list of string) {
     def out as list of string init [];
+    def known as list of string init ["stdout", "stderr", "since", "until", "timestamps", "tail"];
     for (def q in $query) {
         def at as int init strings.indexOf($q, "=");
         def name as string init $q;
@@ -988,9 +1022,10 @@ func logQuery(query as list of string) {
             $name = $q[..$at];
         }
         if ($name == "follow") {
-            fail("logs reads what is there: follow waits for streaming responses in the http module");
+            fail("logs reads what is there: follow waits for streaming responses in the " +
+                "http module");
         }
-        if (not lists.contains(["stdout", "stderr", "since", "until", "timestamps", "tail"], $name)) {
+        if (not lists.contains($known, $name)) {
             fail("a log parameter is stdout, stderr, since, until, timestamps or tail, got " +
                 shown($q));
         }
@@ -1057,12 +1092,14 @@ func readLogs(c as Client, ref as string, query as list of string) {
  *
  * @param c {Client} the client
  * @param ref {string} the container's id or name
- * @param query {list of string} `tail=100`, `since=<unix seconds>`, `until=...`, `timestamps=1`, `stdout=0`, `stderr=0`; not `follow`
+ * @param query {list of string} `tail=100`, `since=<unix seconds>`, `until=...`, `timestamps=1`,
+ *   `stdout=0`, `stderr=0`; not `follow`
  * @return {list of LogFrame} the frames
- * @throws {DockerError} kind "docker" when there is no such container (404), a parameter is unknown, or the stream is malformed
+ * @throws {DockerError} kind "docker" when there is no such container (404), a parameter is
+ *   unknown, or the stream is malformed
  * @throws {Error} kind "limit" when the log is over the client's stream cap
  */
-export func logFrames(c as Client, ref as string, query as list of string) {
+export func logFrames(c as Client, ref as string, query as list of string) as list of LogFrame {
     def frames as list of LogFrame init readLogs($c, $ref, $query);
     if (len($frames) == 1 and $frames[0].stream == "tty") {
         $frames[0].stream = "stdout";
@@ -1078,13 +1115,14 @@ export func logFrames(c as Client, ref as string, query as list of string) {
  * @param ref {string} the container's id or name
  * @param query {list of string} as `logFrames`
  * @return {Logs} the log
- * @throws {DockerError} kind "docker" as `logFrames`, or when the log is not UTF-8 (read it with `logFrames`)
+ * @throws {DockerError} kind "docker" as `logFrames`, or when the log is not UTF-8 (read it with
+ *   `logFrames`)
  * @throws {Error} kind "limit" when the log is over the client's stream cap
  * @example
  *   def l as docker.Logs init docker.logs($c, "web", ["tail=50"]);
  *   io.printf("%s", $l.stdout);
  */
-export func logs(c as Client, ref as string, query as list of string) {
+export func logs(c as Client, ref as string, query as list of string) as Logs {
     def out as list of bytes init [];
     def err as list of bytes init [];
     def tty as bool init false;
@@ -1118,7 +1156,7 @@ export func logs(c as Client, ref as string, query as list of string) {
  * @return {Stats} the sample
  * @throws {DockerError} kind "docker" when there is no such container (404)
  */
-export func stats(c as Client, ref as string) {
+export func stats(c as Client, ref as string) as Stats {
     checkRef($ref, "a container");
     def v as json.Value init request(
         $c,
@@ -1193,7 +1231,8 @@ func statsOf(v as json.Value) {
  * @param cmd {list of string} the command and its arguments
  * @param env {map of string to string} extra environment variables
  * @return {string} the exec id
- * @throws {DockerError} kind "docker" when the command is empty, there is no such container (404), it is not running (409) or the command does not exist (Docker 400, Podman 500)
+ * @throws {DockerError} kind "docker" when the command is empty, there is no such container (404),
+ *   it is not running (409) or the command does not exist (Docker 400, Podman 500)
  * @example
  *   def id as string init docker.exec($c, "web", ["touch", "/tmp/ready"], {});
  *   io.printf("exit %d\n", docker.waitExec($c, $id));
@@ -1202,7 +1241,7 @@ export func exec(
     c as Client,
     ref as string,
     cmd as list of string,
-    env as map of string to string) {
+    env as map of string to string) as string {
     checkRef($ref, "a container");
     if (len($cmd) == 0) {
         fail("exec: the command is empty");
@@ -1254,9 +1293,10 @@ func checkExecId(id as string) {
  * @param c {Client} the client
  * @param id {string} the exec id from `exec`
  * @return {Exec} the state
- * @throws {DockerError} kind "docker" when there is no such exec instance (404; the daemon forgets one a while after its container stops)
+ * @throws {DockerError} kind "docker" when there is no such exec instance (404; the daemon forgets
+ *   one a while after its container stops)
  */
-export func inspectExec(c as Client, id as string) {
+export func inspectExec(c as Client, id as string) as Exec {
     checkExecId($id);
     def v as json.Value init request(
         $c,
@@ -1294,7 +1334,7 @@ export func inspectExec(c as Client, id as string) {
  * @throws {DockerError} kind "docker" when there is no such exec instance (404)
  * @throws {Error} kind "timeout" when it still runs after the long timeout
  */
-export func waitExec(c as Client, id as string) {
+export func waitExec(c as Client, id as string) as int {
     checkExecId($id);
     def started as time.Time init time.now();
     while (true) {

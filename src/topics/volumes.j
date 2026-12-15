@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # docker - volumes: create, remove, list, inspect. Spliced into docker.j via
 # include.
@@ -65,7 +65,7 @@ export func createVolume(
     c as Client,
     name as string,
     driver as string,
-    labels as map of string to string) {
+    labels as map of string to string) as Volume {
     checkNewName($name, "a volume");
     checkLabels($labels);
     def body as json.Value init json.map({"Name": $name});
@@ -94,9 +94,10 @@ export func createVolume(
  * @param c {Client} the client
  * @param name {string} its name
  * @param force {bool} also when the daemon cannot reach its driver
- * @throws {DockerError} kind "docker" when there is no such volume (404) or a container uses it (409)
+ * @throws {DockerError} kind "docker" when there is no such volume (404) or a container uses it
+ *   (409)
  */
-export func removeVolume(c as Client, name as string, force as bool) {
+export func removeVolume(c as Client, name as string, force as bool) as null {
     checkRef($name, "a volume");
     command(
         $c,
@@ -111,11 +112,12 @@ export func removeVolume(c as Client, name as string, force as bool) {
  * The volumes, optionally filtered.
  *
  * @param c {Client} the client
- * @param filters {list of string} such as `label=app=shop`, `name=shop`, `driver=local` or `dangling=true`
+ * @param filters {list of string} such as `label=app=shop`, `name=shop`, `driver=local` or
+ *   `dangling=true`
  * @return {list of Volume} the volumes
  * @throws {DockerError} kind "docker" when a filter is malformed or the daemon refuses it (400)
  */
-export func volumes(c as Client, filters as list of string) {
+export func volumes(c as Client, filters as list of string) as list of Volume {
     def v as json.Value init request(
         $c,
         "GET",
@@ -143,7 +145,7 @@ export func volumes(c as Client, filters as list of string) {
  * @return {Volume} the volume
  * @throws {DockerError} kind "docker" when there is no such volume (404)
  */
-export func inspectVolume(c as Client, name as string) {
+export func inspectVolume(c as Client, name as string) as Volume {
     checkRef($name, "a volume");
     def v as json.Value init request(
         $c,

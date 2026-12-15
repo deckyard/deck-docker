@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # docker - system: ping, the daemon's version and information, and pruning
 # what is unused. Spliced into docker.j via include.
@@ -74,7 +74,8 @@ export def struct Info {
 /**
  * What a prune removed.
  *
- * @field deleted {list of string} the ids or names removed (for images, `untagged <name>` and `deleted <id>` lines)
+ * @field deleted {list of string} the ids or names removed (for images, `untagged <name>` and
+ *   `deleted <id>` lines)
  * @field spaceReclaimed {int} the bytes freed (0 for networks, which free none)
  */
 export def struct Pruned {
@@ -86,12 +87,13 @@ export def struct Pruned {
  * Whether the daemon answers: `GET /_ping`, which needs no API version.
  *
  * @param c {Client} the client
- * @return {string} the newest API version the daemon speaks (its `Api-Version` header), `""` when it sent none
+ * @return {string} the newest API version the daemon speaks (its `Api-Version` header), `""` when
+ *   it sent none
  * @throws {DockerError} kind "docker" when it cannot be reached or does not answer `OK`
  * @example
  *   io.printf("daemon up, API %s\n", docker.ping($c));
  */
-export func ping(c as Client) {
+export func ping(c as Client) as string {
     def r as http.BytesResponse init exchange(
         $c,
         "GET",
@@ -125,7 +127,7 @@ export func ping(c as Client) {
  * @return {Version} the version
  * @throws {DockerError} kind "docker" when the request fails
  */
-export func version(c as Client) {
+export func version(c as Client) as Version {
     def v as json.Value init request($c, "GET", "/version", "", "version", $c.apiVersion != "");
     return Version{
         version: textAt($v, "/Version"),
@@ -147,7 +149,7 @@ export func version(c as Client) {
  * @return {Info} the information
  * @throws {DockerError} kind "docker" when the request fails
  */
-export func info(c as Client) {
+export func info(c as Client) as Info {
     def v as json.Value init request($c, "GET", "/info", "", "info", true);
     return Info{
         id: textAt($v, "/ID"),
@@ -180,13 +182,15 @@ export func info(c as Client) {
  *
  * @param c {Client} the client
  * @param what {string} `containers`, `images`, `networks`, `volumes` or `build`
- * @param filters {list of string} such as `label=jennifer-deck-test`, `until=24h` or `dangling=false`
+ * @param filters {list of string} such as `label=jennifer-deck-test`, `until=24h` or
+ *   `dangling=false`
  * @return {Pruned} what was removed
- * @throws {DockerError} kind "docker" when `what` or a filter is malformed, or the daemon refuses (409 while another prune runs)
+ * @throws {DockerError} kind "docker" when `what` or a filter is malformed, or the daemon refuses
+ *   (409 while another prune runs)
  * @example
  *   def p as docker.Pruned init docker.prune($c, "containers", ["label=jennifer-deck-test"]);
  */
-export func prune(c as Client, what as string, filters as list of string) {
+export func prune(c as Client, what as string, filters as list of string) as Pruned {
     def keys as map of string to string init {
         "containers": "/ContainersDeleted",
         "images": "/ImagesDeleted",

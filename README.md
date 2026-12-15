@@ -55,12 +55,12 @@ so only on this machine unless `withPlainHttp`) or `https://` through a
 socket proxy (`withToken`, `withBasicAuth`). `unix://` is refused until the
 `http` module can reach a Unix socket; until then expose the socket on
 loopback, as [Connecting](docs/connecting.md) shows. Logs, pull and build
-output are read whole once they end; following a log and events wait for
-streaming responses.
+output are read whole once they end; following a log and events are not
+supported yet.
 
 ## Requirements
 
-Jennifer 0.28.0 or newer, with the `net` capability (the default binary;
+Jennifer 0.29.0 or newer, with the `net` capability (the default binary;
 not `jennifer-tiny`). A Docker daemon speaking Engine API 1.41 or later
 (Docker 20.10 and newer; Podman 6.2's service reports 1.44), reachable over
 TCP or an https proxy.

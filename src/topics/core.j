@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # docker - core: the client, its address and settings, the API version, the
 # HTTP exchange with its deadlines and caps, errors, input checks, JSON
@@ -35,7 +35,8 @@ export def const MAX_API_VERSION as string init "1.56";
 
 # what an error message never shows: control characters and the bidi controls
 # that reorder a terminal line
-def const UNSHOWN as string init '[\x00-\x1f\x7f-\x9f\x{061c}\x{200b}-\x{200f}\x{2028}-\x{202e}\x{2060}-\x{2069}\x{feff}]';
+def const UNSHOWN as string init '[\x00-\x1f\x7f-\x9f\x{061c}\x{200b}-\x{200f}\x{2028}-\x{202e}' +
+    '\x{2060}-\x{2069}\x{feff}]';
 
 # a container, network or volume reference: an id (or its prefix) or a name
 def const REF as string init '^[A-Za-z0-9][A-Za-z0-9_.-]*$';
@@ -46,13 +47,16 @@ def const NEW_NAME as string init '^[A-Za-z0-9][A-Za-z0-9_.-]+$';
 # an image repository: an optional registry host (a name, or an IPv6 address
 # in brackets, with a port), then path components of lower-case letters and
 # digits split by `.`, `_`, `__` or dashes
-def const REPO as string init '^((\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*)(:[0-9]{1,5})?/)?[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*(/[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*)*$';
+def const REPO as string init '^((\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?' +
+    '(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*)(:[0-9]{1,5})?/)?' +
+    '[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*(/[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*)*$';
 
 # an image tag
 def const TAG as string init '^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$';
 
 # an image digest such as sha256:<64 hex digits>
-def const DIGEST as string init '^[A-Za-z][A-Za-z0-9]*([-_+.][A-Za-z][A-Za-z0-9]*)*:[0-9a-fA-F]{32,}$';
+def const DIGEST as string init '^[A-Za-z][A-Za-z0-9]*([-_+.][A-Za-z][A-Za-z0-9]*)*:' +
+    '[0-9a-fA-F]{32,}$';
 
 # an image id: sha256:<64 hex digits>
 def const IMAGE_ID as string init '^sha256:[0-9a-f]{64}$';
@@ -84,13 +88,17 @@ def const LOOPBACK as list of string init ["127.0.0.1", "localhost", "[::1]"];
  * or `withApiVersion`, change it with the other `with*` functions.
  *
  * @field address {string} the address as given, such as `tcp://127.0.0.1:2375`
- * @field transport {string} `tcp` (plain HTTP) or `https`; `unix` is reserved for when the http module can reach a Unix socket
- * @field baseUrl {string} the HTTP URL requests go to, without a trailing slash and without the version
- * @field apiVersion {string} the Engine API version sent in every path, such as `1.47`; `""` until `negotiate` or `withApiVersion`
+ * @field transport {string} `tcp` (plain HTTP) or `https`; `unix` is reserved for when the http
+ *   module can reach a Unix socket
+ * @field baseUrl {string} the HTTP URL requests go to, without a trailing slash and without the
+ *   version
+ * @field apiVersion {string} the Engine API version sent in every path, such as `1.47`; `""` until
+ *   `negotiate` or `withApiVersion`
  * @field authorization {string} the `Authorization` header for a socket proxy, `""` for none
  * @field registryAuth {string} the `X-Registry-Auth` header `pull` sends, `""` for none
  * @field tls {net.TLSOptions} certificate checks for an `https` address
- * @field allowPlainHttp {bool} whether a `tcp://` address on another machine is allowed (the daemon is then open to the network, and root-equivalent)
+ * @field allowPlainHttp {bool} whether a `tcp://` address on another machine is allowed (the daemon
+ *   is then open to the network, and root-equivalent)
  * @field timeoutMs {int} how long one ordinary request may take
  * @field longTimeoutMs {int} how long a pull, build or wait may take
  * @field maxBytes {int} the largest JSON response read
@@ -118,9 +126,15 @@ export def struct Client {
  * `net.NetError`).
  *
  * @field kind {string} always "docker"
- * @field message {string} `docker: <request>: <why>`, with ` (HTTP nnn)` when the daemon answered with an error status
- * @field status {int} the HTTP status of the answer (404, 409, 500, ...); 200 when the daemon reported the error inside a 2xx answer (a pull, build or wait); 0 when the deck raised the error itself: a refused argument or address (nothing was sent), an API version `negotiate` cannot use, a 2xx answer it cannot use, a build context it cannot pack, or an `http` failure of a non-generic kind. Never a network failure, which is kind "net"
- * @field detail {string} the daemon's own explanation, its JSON `message` (or `error`), `""` when there was none
+ * @field message {string} `docker: <request>: <why>`, with ` (HTTP nnn)` when the daemon answered
+ *   with an error status
+ * @field status {int} the HTTP status of the answer (404, 409, 500, ...); 200 when the daemon
+ *   reported the error inside a 2xx answer (a pull, build or wait); 0 when the deck raised the
+ *   error itself: a refused argument or address (nothing was sent), an API version `negotiate`
+ *   cannot use, a 2xx answer it cannot use, a build context it cannot pack, or an `http` failure of
+ *   a non-generic kind. Never a network failure, which is kind "net"
+ * @field detail {string} the daemon's own explanation, its JSON `message` (or `error`), `""` when
+ *   there was none
  */
 export def struct DockerError {
     kind as string,
@@ -413,7 +427,8 @@ func filterParam(filters as list of string) {
     for (def f in $filters) {
         def at as int init strings.indexOf($f, "=");
         if ($at < 1 or not regex.matches(FILTER, $f[..$at])) {
-            fail("a filter is name=value, such as label=app=web or status=exited, got " + shown($f));
+            fail("a filter is name=value, such as label=app=web or " +
+                "status=exited, got " + shown($f));
         }
         def value as string init $f[$at + 1..];
         if (regex.matches('[\x00-\x1f\x7f]', $value)) {
@@ -445,11 +460,12 @@ func filterParam(filters as list of string) {
  *
  * @param address {string} the daemon's address
  * @return {Client} the client
- * @throws {DockerError} kind "docker" when the address is malformed, or a `unix://` or other unsupported address
+ * @throws {DockerError} kind "docker" when the address is malformed, or a `unix://` or other
+ *   unsupported address
  * @example
  *   def c as docker.Client init docker.negotiate(docker.client("tcp://127.0.0.1:2375"));
  */
-export func client(address as string) {
+export func client(address as string) as Client {
     def m as regex.Match init regex.find('^([a-z][a-z0-9+.-]*)://(.*)$', $address);
     if ($m.start < 0) {
         fail("an address is tcp://host:port, https://host[:port][/path] or unix:///path, got " +
@@ -471,9 +487,11 @@ export func client(address as string) {
         maxStreamBytes: DEFAULT_MAX_STREAM_BYTES
     };
     if ($scheme == "unix") {
-        fail("unix:// addresses are not supported yet: the http module cannot reach a Unix socket (" +
+        fail("unix:// addresses are not supported yet: " +
+            "the http module cannot reach a Unix socket (" +
             shown($address) +
-            "); expose the daemon on loopback, tcp://127.0.0.1:2375, or through an https socket proxy");
+            "); expose the daemon on loopback, tcp://127.0.0.1:2375, or through an https " +
+            "socket proxy");
     }
     if ($scheme == "tcp") {
         def rest as string init $m.groups[1];
@@ -488,7 +506,8 @@ export func client(address as string) {
         }
     } else {
         fail("the " + shown($scheme) +
-            " transport is not supported: use tcp:// or https:// (for ssh, tunnel the socket to tcp://127.0.0.1)");
+            " transport is not supported: use tcp:// or https:// (for ssh, tunnel the socket to " +
+            "tcp://127.0.0.1)");
     }
     checkUrlForm($c);
     return $c;
@@ -503,13 +522,15 @@ export func client(address as string) {
  */
 func checkUrlForm(c as Client) {
     def m as regex.Match init regex.find(
-        '^(https?)://(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*)(:([0-9]{1,5}))?((/[A-Za-z0-9._~-]+)*)$',
+        '^(https?)://(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?' +
+            '(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*)(:([0-9]{1,5}))?((/[A-Za-z0-9._~-]+)*)$',
         $c.baseUrl);
     if ($m.start < 0 or regex.matches('/\.+(/|$)', $c.baseUrl) or
         ($m.groups[6] != "" and
         (convert.toInt($m.groups[6]) < 1 or convert.toInt($m.groups[6]) > 65535)) or
         ($c.transport == "tcp" and $m.groups[7] != "")) {
-        fail("an address is tcp://host[:port] or https://host[:port][/path], port 1 to 65535, the path plain segments, got " +
+        fail("an address is tcp://host[:port] or https://host[:port][/path], port 1 to 65535, " +
+            "the path plain segments, got " +
             shown($c.address));
     }
     return $m;
@@ -526,7 +547,8 @@ func checkUrl(c as Client) {
     if ($m.groups[0] == "http" and not $c.allowPlainHttp and
         not lists.contains(LOOPBACK, strings.lower($m.groups[1]))) {
         fail("tcp:// to " + shown($m.groups[1]) +
-            " is plain HTTP to a root-equivalent API: use this machine, an SSH tunnel or an https proxy, or withPlainHttp");
+            " is plain HTTP to a root-equivalent API: use this machine, an SSH tunnel or an " +
+            "https proxy, or withPlainHttp");
     }
 }
 
@@ -539,7 +561,7 @@ func checkUrl(c as Client) {
  * @param c {Client} the client
  * @return {Client} the client
  */
-export func withPlainHttp(c as Client) {
+export func withPlainHttp(c as Client) as Client {
     $c.allowPlainHttp = true;
     return $c;
 }
@@ -564,9 +586,10 @@ func checkCredential(s as string, what as string) {
  * @param c {Client} the client
  * @param token {string} the token
  * @return {Client} the client
- * @throws {DockerError} kind "docker" when the token is empty, has spaces or control characters, or is over 4096 characters
+ * @throws {DockerError} kind "docker" when the token is empty, has spaces or control characters, or
+ *   is over 4096 characters
  */
-export func withToken(c as Client, token as string) {
+export func withToken(c as Client, token as string) as Client {
     checkCredential($token, "a token");
     $c.authorization = "Bearer " + $token;
     return $c;
@@ -580,9 +603,10 @@ export func withToken(c as Client, token as string) {
  * @param username {string} the user name, without `:`
  * @param password {string} the password
  * @return {Client} the client
- * @throws {DockerError} kind "docker" when either is empty, has spaces or control characters, or the user name has a `:`
+ * @throws {DockerError} kind "docker" when either is empty, has spaces or control characters, or
+ *   the user name has a `:`
  */
-export func withBasicAuth(c as Client, username as string, password as string) {
+export func withBasicAuth(c as Client, username as string, password as string) as Client {
     checkCredential($username, "a user name");
     checkCredential($password, "a password");
     if (strings.contains($username, ":")) {
@@ -597,22 +621,23 @@ export func withBasicAuth(c as Client, username as string, password as string) {
  * header). Without it the daemon pulls anonymously.
  *
  * @param c {Client} the client
- * @param server {string} the registry, such as `registry.example.org` or `https://index.docker.io/v1/`
+ * @param server {string} the registry, such as `registry.example.org` or
+ *   `https://index.docker.io/v1/`
  * @param username {string} the user name
  * @param password {string} the password or an access token
  * @return {Client} the client
- * @throws {DockerError} kind "docker" when the server or user name is empty or has spaces or control characters
+ * @throws {DockerError} kind "docker" when the server or user name is empty or has spaces or
+ *   control characters
  */
 export func withRegistryAuth(
     c as Client,
     server as string,
     username as string,
-    password as string) {
+    password as string) as Client {
     checkCredential($server, "a registry");
     checkCredential($username, "a user name");
-    if ($password == "" or len($password) > MAX_VALUE or regex.matches(
-        '[\x00-\x1f\x7f]',
-        $password)) {
+    if ($password == "" or len($password) > MAX_VALUE or
+        regex.matches('[\x00-\x1f\x7f]', $password)) {
         fail("a registry password is 1 to 4096 characters without control characters");
     }
     def auth as json.Value init json.map({
@@ -633,7 +658,7 @@ export func withRegistryAuth(
  * @param tls {net.TLSOptions} the options (`caCert`, `skipVerify`)
  * @return {Client} the client
  */
-export func withTls(c as Client, tls as net.TLSOptions) {
+export func withTls(c as Client, tls as net.TLSOptions) as Client {
     $c.tls = $tls;
     return $c;
 }
@@ -645,7 +670,7 @@ export func withTls(c as Client, tls as net.TLSOptions) {
  * @param ms {int} 1000 to 86400000 milliseconds
  * @return {Client} the client
  */
-export func withTimeout(c as Client, ms as int) {
+export func withTimeout(c as Client, ms as int) as Client {
     checkRange($ms, 1000, 86400000, "the timeout");
     $c.timeoutMs = $ms;
     return $c;
@@ -659,7 +684,7 @@ export func withTimeout(c as Client, ms as int) {
  * @param ms {int} 1000 to 86400000 milliseconds
  * @return {Client} the client
  */
-export func withLongTimeout(c as Client, ms as int) {
+export func withLongTimeout(c as Client, ms as int) as Client {
     checkRange($ms, 1000, 86400000, "the long timeout");
     $c.longTimeoutMs = $ms;
     return $c;
@@ -672,7 +697,7 @@ export func withLongTimeout(c as Client, ms as int) {
  * @param most {int} 65536 to 268435456 bytes
  * @return {Client} the client
  */
-export func withMaxBytes(c as Client, most as int) {
+export func withMaxBytes(c as Client, most as int) as Client {
     checkRange($most, 65536, 268435456, "the largest response");
     $c.maxBytes = $most;
     return $c;
@@ -685,7 +710,7 @@ export func withMaxBytes(c as Client, most as int) {
  * @param most {int} 65536 to 1073741824 bytes
  * @return {Client} the client
  */
-export func withMaxStreamBytes(c as Client, most as int) {
+export func withMaxStreamBytes(c as Client, most as int) as Client {
     checkRange($most, 65536, 1073741824, "the largest log or progress output");
     $c.maxStreamBytes = $most;
     return $c;
@@ -712,9 +737,10 @@ func minorOf(v as string) {
  * @param c {Client} the client
  * @param apiVersion {string} `1.41` or later, such as `1.44`
  * @return {Client} the client
- * @throws {DockerError} kind "docker" when the version is not `1.<number>` or older than `MIN_API_VERSION`
+ * @throws {DockerError} kind "docker" when the version is not `1.<number>` or older than
+ *   `MIN_API_VERSION`
  */
-export func withApiVersion(c as Client, apiVersion as string) {
+export func withApiVersion(c as Client, apiVersion as string) as Client {
     if (minorOf($apiVersion) < minorOf(MIN_API_VERSION)) {
         fail("an API version is 1.<number>, " + MIN_API_VERSION + " or later, got " +
             shown($apiVersion));
@@ -761,12 +787,13 @@ func pickVersion(newest as string, oldest as string) {
  *
  * @param c {Client} the client
  * @return {Client} the client, `apiVersion` set
- * @throws {DockerError} kind "docker" when the daemon cannot be reached, refuses, or speaks no version between `MIN_API_VERSION` and `MAX_API_VERSION`
+ * @throws {DockerError} kind "docker" when the daemon cannot be reached, refuses, or speaks no
+ *   version between `MIN_API_VERSION` and `MAX_API_VERSION`
  * @example
  *   $c = docker.negotiate($c);
  *   io.printf("API %s\n", $c.apiVersion);
  */
-export func negotiate(c as Client) {
+export func negotiate(c as Client) as Client {
     def v as json.Value init request($c, "GET", "/version", "", "negotiate", false);
     $c.apiVersion = pickVersion(textAt($v, "/ApiVersion"), textAt($v, "/MinAPIVersion"));
     return $c;
@@ -1171,16 +1198,22 @@ func checkCall(method as string, path as string) {
  * @param query {list of string} parameters as `name=value`
  * @param body {json.Value} the body, JSON `null` for none
  * @return {json.Value} the answer, JSON `null` when it has no body
- * @throws {DockerError} kind "docker" when the method or path is malformed, the request fails or the daemon refuses it
+ * @throws {DockerError} kind "docker" when the method or path is malformed, the request fails or
+ *   the daemon refuses it
  * @example
- *   def top as json.Value init docker.call($c, "GET", "/containers/web/top", ["ps_args=aux"], json.decode("null"));
+ *   def top as json.Value init docker.call(
+ *       $c,
+ *       "GET",
+ *       "/containers/web/top",
+ *       ["ps_args=aux"],
+ *       json.decode("null"));
  */
 export func call(
     c as Client,
     method as string,
     path as string,
     query as list of string,
-    body as json.Value) {
+    body as json.Value) as json.Value {
     checkCall($method, $path);
     def payload as string init "";
     if (json.typeOf($body) != "null") {
