@@ -214,6 +214,17 @@ func shown(s as string) {
 }
 
 /**
+ * An address quoted for an error message, the user name and password it
+ * should not hold written `***`.
+ *
+ * @param address {string} the address
+ * @return {string} the address in double quotes, as `shown`
+ */
+func shownAddress(address as string) {
+    return shown(regex.replace('(?s)^([^/]*//)?.*@', $address, '$1***@'));
+}
+
+/**
  * Refuse an int outside a range.
  *
  * @param value {int} the value
@@ -469,7 +480,7 @@ export func client(address as string) as Client {
     def m as regex.Match init regex.find('^([a-z][a-z0-9+.-]*)://(.*)$', $address);
     if ($m.start < 0) {
         fail("an address is tcp://host:port, https://host[:port][/path] or unix:///path, got " +
-            shown($address));
+            shownAddress($address));
     }
     def scheme as string init $m.groups[0];
     def c as Client init Client{
@@ -489,7 +500,7 @@ export func client(address as string) as Client {
     if ($scheme == "unix") {
         fail("unix:// addresses are not supported yet: " +
             "the http module cannot reach a Unix socket (" +
-            shown($address) +
+            shownAddress($address) +
             "); expose the daemon on loopback, tcp://127.0.0.1:2375, or through an https " +
             "socket proxy");
     }
@@ -531,7 +542,7 @@ func checkUrlForm(c as Client) {
         ($c.transport == "tcp" and $m.groups[7] != "")) {
         fail("an address is tcp://host[:port] or https://host[:port][/path], port 1 to 65535, " +
             "the path plain segments, got " +
-            shown($c.address));
+            shownAddress($c.address));
     }
     return $m;
 }
@@ -1083,7 +1094,11 @@ func intAt(v as json.Value, ptr as string) {
     if ($t != "int") {
         fail("the daemon sent " + shown($ptr) + " as a " + $t + ", not an integer");
     }
-    return json.asInt($v, $ptr);
+    try {
+        return json.asInt($v, $ptr);
+    } catch (e) {
+        fail("the daemon sent " + shown($ptr) + " as an integer past 64 bits");
+    }
 }
 
 /**

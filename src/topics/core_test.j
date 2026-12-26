@@ -183,7 +183,10 @@ func testAddresses() {
         "tcp://host:2375/path",
         "https://x/?a=1",
         "https://x/a/../b",
-        "https://x/#f"
+        "https://x/#f",
+        "https://bob:s3cret@proxy.example.org/",
+        "tcp://bob:s3cret@127.0.0.1",
+        "bob:s3cret@proxy.example.org"
     ]) {
         try {
             client($bad);
@@ -192,6 +195,7 @@ func testAddresses() {
             testing.assertEqual($e.kind, "docker");
             testing.assertEqual($e.status, 0);
             testing.assertContains($e.message, "an address is");
+            testing.assertFalse(strings.contains($e.message, "s3cret"));
         }
     }
     try {
@@ -740,6 +744,13 @@ func testJsonReaders() {
         missed("a float as an int");
     } catch (e) {
         testing.assertContains($e.message, "not an integer");
+    }
+    try {
+        intAt(json.decode('{"limit":18446744073709551615}'), "/limit");
+        missed("an integer past 64 bits");
+    } catch (e) {
+        testing.assertEqual($e.kind, "docker");
+        testing.assertContains($e.message, "past 64 bits");
     }
     try {
         boolAt($v, "/s");
