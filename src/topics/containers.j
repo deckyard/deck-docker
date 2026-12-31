@@ -7,6 +7,12 @@
 # logs with their stream framing, one-shot stats, and detached exec. Spliced
 # into docker.j via include.
 
+/** The most frames `logs` and `logFrames` read of one log; each becomes a value in memory. */
+export def const MAX_LOG_FRAMES as int init 1000000;
+
+# the longest grace period, in seconds, that a stop or restart waits for
+def const MAX_GRACE_SEC as int init 3600;
+
 /**
  * A port the container publishes on the host.
  *
@@ -650,6 +656,7 @@ export func startContainer(c as Client, ref as string) as bool {
  * @param ref {string} the container's id or name
  * @param what {string} the request, for messages
  * @return {int} seconds; -1 when the container waits for its process forever
+ * @throws {DockerError} kind "docker" when its `StopTimeout` is over `MAX_GRACE_SEC`
  */
 func ownGrace(c as Client, ref as string, what as string) {
     def v as json.Value init request($c, "GET", "/containers/" + $ref + "/json", "", $what, true);
@@ -659,6 +666,14 @@ func ownGrace(c as Client, ref as string, what as string) {
     def seconds as int init json.asInt($v, "/Config/StopTimeout");
     if ($seconds < 0) {
         return -1;
+    }
+    if ($seconds > MAX_GRACE_SEC) {
+        fail(io.sprintf(
+            "%s: its StopTimeout is %d seconds, more than the %d the deck waits for; give a " +
+                "grace period",
+            $what,
+            $seconds,
+            MAX_GRACE_SEC));
     }
     return $seconds;
 }
@@ -690,13 +705,14 @@ func stopDeadline(c as Client, grace as int) {
  * @param seconds {int} the grace period, 0 to 3600 seconds; -1 for the container's own (10 s unless
  *   it set one)
  * @return {bool} false when it was not running
- * @throws {DockerError} kind "docker" when there is no such container (404)
+ * @throws {DockerError} kind "docker" when there is no such container (404), or `seconds` is -1 and
+ *   its own grace period is over 3600 seconds
  * @throws {Error} kind "timeout" when it has not stopped within the grace period plus the client's
  *   timeout
  */
 export func stopContainer(c as Client, ref as string, seconds as int) as bool {
     checkRef($ref, "a container");
-    checkRange($seconds, -1, 3600, "the grace period");
+    checkRange($seconds, -1, MAX_GRACE_SEC, "the grace period");
     def what as string init "stop " + shown($ref);
     def path as string init "/containers/" + $ref + "/stop";
     def grace as int init $seconds;
@@ -716,11 +732,12 @@ export func stopContainer(c as Client, ref as string, seconds as int) as bool {
  * @param ref {string} the container's id or name
  * @param seconds {int} the grace period, 0 to 3600 seconds; -1 for the container's own
  * @return {bool} true
- * @throws {DockerError} kind "docker" when there is no such container (404)
+ * @throws {DockerError} kind "docker" when there is no such container (404), or `seconds` is -1 and
+ *   its own grace period is over 3600 seconds
  */
 export func restartContainer(c as Client, ref as string, seconds as int) as bool {
     checkRef($ref, "a container");
-    checkRange($seconds, -1, 3600, "the grace period");
+    checkRange($seconds, -1, MAX_GRACE_SEC, "the grace period");
     def what as string init "restart " + shown($ref);
     def path as string init "/containers/" + $ref + "/restart";
     def grace as int init $seconds;
@@ -959,9 +976,12 @@ export func inspectContainer(c as Client, ref as string) as ContainerInfo {
  *
  * @param data {bytes} the stream
  * @param what {string} the request, for messages
+ * @param most {int} the most frames to read
  * @return {list of LogFrame} the frames, in order
+ * @throws {DockerError} kind "docker" when the stream is malformed or carries a daemon error
+ * @throws {Error} kind "limit" when it holds more than `most` frames
  */
-func demux(data as bytes, what as string) {
+func demux(data as bytes, what as string, most as int) {
     def out as list of LogFrame init [];
     def at as int init 0;
     def n as int init len($data);
@@ -1000,6 +1020,15 @@ func demux(data as bytes, what as string) {
             $stream = "stderr";
         } elseif ($kind == 0) {
             $stream = "stdin";
+        }
+        if (len($out) == $most) {
+            throw Error{
+                kind: "limit",
+                message: io.sprintf(
+                    "docker: %s: the log has more than %d frames; read less of it with tail or since",
+                    $what,
+                    $most)
+            };
         }
         $out[] = LogFrame{stream: $stream, data: $piece};
     }
@@ -1077,7 +1106,7 @@ func readLogs(c as Client, ref as string, query as list of string) {
         $framed = not inspectContainer($c, $ref).tty;
     }
     if ($framed) {
-        return demux($r.body, $what);
+        return demux($r.body, $what, MAX_LOG_FRAMES);
     }
     if (len($r.body) == 0) {
         return [];
@@ -1097,7 +1126,8 @@ func readLogs(c as Client, ref as string, query as list of string) {
  * @return {list of LogFrame} the frames
  * @throws {DockerError} kind "docker" when there is no such container (404), a parameter is
  *   unknown, or the stream is malformed
- * @throws {Error} kind "limit" when the log is over the client's stream cap
+ * @throws {Error} kind "limit" when the log is over the client's stream cap or holds more than
+ *   `MAX_LOG_FRAMES` frames
  */
 export func logFrames(c as Client, ref as string, query as list of string) as list of LogFrame {
     def frames as list of LogFrame init readLogs($c, $ref, $query);
@@ -1117,7 +1147,8 @@ export func logFrames(c as Client, ref as string, query as list of string) as li
  * @return {Logs} the log
  * @throws {DockerError} kind "docker" as `logFrames`, or when the log is not UTF-8 (read it with
  *   `logFrames`)
- * @throws {Error} kind "limit" when the log is over the client's stream cap
+ * @throws {Error} kind "limit" when the log is over the client's stream cap or holds more than
+ *   `MAX_LOG_FRAMES` frames
  * @example
  *   def l as docker.Logs init docker.logs($c, "web", ["tail=50"]);
  *   io.printf("%s", $l.stdout);
@@ -1154,7 +1185,8 @@ export func logs(c as Client, ref as string, query as list of string) as Logs {
  * @param c {Client} the client
  * @param ref {string} the container's id or name
  * @return {Stats} the sample
- * @throws {DockerError} kind "docker" when there is no such container (404)
+ * @throws {DockerError} kind "docker" when there is no such container (404) or the daemon sent
+ *   numbers that are no counters
  */
 export func stats(c as Client, ref as string) as Stats {
     checkRef($ref, "a container");
@@ -1173,28 +1205,31 @@ export func stats(c as Client, ref as string) as Stats {
  *
  * @param v {json.Value} the sample
  * @return {Stats} the numbers
+ * @throws {DockerError} kind "docker" when a counter is negative or no 64-bit integer, or the
+ *   network counters add up past 64 bits
  */
 func statsOf(v as json.Value) {
-    def cpus as int init intAt($v, "/cpu_stats/online_cpus");
+    def cpus as int init counterAt($v, "/cpu_stats/online_cpus");
     if ($cpus == 0) {
         if (json.typeOf($v, "/cpu_stats/cpu_usage/percpu_usage") == "list") {
             $cpus = json.length($v, "/cpu_stats/cpu_usage/percpu_usage");
         }
     }
     def percent as float init 0.0;
-    def cpuDelta as int init intAt($v, "/cpu_stats/cpu_usage/total_usage") -
-        intAt($v, "/precpu_stats/cpu_usage/total_usage");
-    def systemDelta as int init intAt($v, "/cpu_stats/system_cpu_usage") -
-        intAt($v, "/precpu_stats/system_cpu_usage");
-    if (intAt($v, "/precpu_stats/system_cpu_usage") > 0 and $cpuDelta > 0 and $systemDelta > 0) {
+    def cpuDelta as int init counterAt($v, "/cpu_stats/cpu_usage/total_usage") -
+        counterAt($v, "/precpu_stats/cpu_usage/total_usage");
+    def systemDelta as int init counterAt($v, "/cpu_stats/system_cpu_usage") -
+        counterAt($v, "/precpu_stats/system_cpu_usage");
+    if (counterAt($v, "/precpu_stats/system_cpu_usage") > 0 and $cpuDelta > 0 and $systemDelta >
+        0) {
         $percent = convert.toFloat($cpuDelta) /
             convert.toFloat($systemDelta) * convert.toFloat($cpus) * 100.0;
     }
     # what `docker stats` shows: usage without the inactive page cache
-    def memory as int init intAt($v, "/memory_stats/usage");
-    def cache as int init intAt($v, "/memory_stats/stats/inactive_file");
+    def memory as int init counterAt($v, "/memory_stats/usage");
+    def cache as int init counterAt($v, "/memory_stats/stats/inactive_file");
     if ($cache == 0) {
-        $cache = intAt($v, "/memory_stats/stats/total_inactive_file");
+        $cache = counterAt($v, "/memory_stats/stats/total_inactive_file");
     }
     if ($cache > 0 and $cache < $memory) {
         $memory = $memory - $cache;
@@ -1203,8 +1238,14 @@ func statsOf(v as json.Value) {
     def tx as int init 0;
     if (json.typeOf($v, "/networks") == "map") {
         for (def k in json.keys($v, "/networks")) {
-            $rx = $rx + intAt($v, "/networks/" + pointerKey($k) + "/rx_bytes");
-            $tx = $tx + intAt($v, "/networks/" + pointerKey($k) + "/tx_bytes");
+            def at as string init "/networks/" + pointerKey($k);
+            def rxMore as int init counterAt($v, $at + "/rx_bytes");
+            def txMore as int init counterAt($v, $at + "/tx_bytes");
+            if ($rx > math.MAX_INT - $rxMore or $tx > math.MAX_INT - $txMore) {
+                fail("the daemon sent network counters that add up past 64 bits");
+            }
+            $rx = $rx + $rxMore;
+            $tx = $tx + $txMore;
         }
     }
     return Stats{
@@ -1212,12 +1253,28 @@ func statsOf(v as json.Value) {
         cpuPercent: $percent,
         onlineCpus: $cpus,
         memoryUsage: $memory,
-        memoryLimit: intAt($v, "/memory_stats/limit"),
-        pids: intAt($v, "/pids_stats/current"),
+        memoryLimit: counterAt($v, "/memory_stats/limit"),
+        pids: counterAt($v, "/pids_stats/current"),
         rxBytes: $rx,
         txBytes: $tx,
         raw: $v
     };
+}
+
+/**
+ * A counter in a stats sample, 0 when absent or null.
+ *
+ * @param v {json.Value} the sample
+ * @param ptr {string} the pointer
+ * @return {int} the number, 0 or more
+ * @throws {DockerError} kind "docker" when it is negative or no 64-bit integer
+ */
+func counterAt(v as json.Value, ptr as string) {
+    def n as int init intAt($v, $ptr);
+    if ($n < 0) {
+        fail("the daemon sent " + shown($ptr) + " as a negative number");
+    }
+    return $n;
 }
 
 /**

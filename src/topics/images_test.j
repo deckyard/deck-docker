@@ -255,7 +255,13 @@ func testBuild() {
         "POST /v1.56/build?rm=1&forcerm=1&t=jennifer-deck-test%2Fbad%3A1&dockerfile=" +
             "build%2FDockerfile": progress(BUILD_FAILED_REPLY),
         "POST /v1.56/build?rm=1&forcerm=1": progress('{"stream":"Successfully built ' +
-            '151b49d75c5e\n"}')
+            '151b49d75c5e\n"}'),
+        "POST /v1.56/build?rm=1&forcerm=1&nocache=1": progress(
+            '{"stream":"Step 1/2 : RUN echo Successfully built 111111111111\n"}' + "\n" +
+                '{"stream":"Successfully built 111111111111\n"}' + "\n" +
+                '{"stream":"Successfully built 222222222222\n"}'),
+        "POST /v1.56/build?rm=1&forcerm=1&pull=1": progress(
+            '{"stream":"Step 1/2 : RUN echo Successfully built 111111111111\n"}')
     });
     def c as Client init fakeClient($f);
     def ctx as list of archive.Entry init [
@@ -324,6 +330,14 @@ func testBuild() {
         missed("a tag with a digest");
     } catch (e) {
         testing.assertContains($e.message, "build: a tag has no digest");
+    }
+    # a step's output is no answer: only the daemon's own last line is
+    testing.assertEqual(build($c, $ctx, "", {}, ["nocache=1"]).id, "222222222222");
+    try {
+        build($c, $ctx, "", {}, ["pull=1"]);
+        missed("an id only in a step");
+    } catch (e) {
+        testing.assertContains($e.message, "the daemon reported no image id");
     }
     def seen as list of string init stopFake($f);
     testing.assertEqual(

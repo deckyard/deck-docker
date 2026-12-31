@@ -504,11 +504,14 @@ export func build(
     }
     def text as string init strings.join($output, "");
     if ($id == "") {
-        def m as regex.Match init regex.find('Successfully built ([0-9a-f]{12,64})', $text);
-        if ($m.start < 0) {
+        # a build step can print the same words: the daemon's own line is the last
+        def built as list of regex.Match init regex.findAll(
+            '(?m)^Successfully built ([0-9a-f]{12,64})$',
+            $text);
+        if (len($built) == 0) {
             fail($what + ": the daemon reported no image id");
         }
-        $id = $m.groups[0];
+        $id = $built[len($built) - 1].groups[0];
     }
     return Built{id: $id, output: $text};
 }

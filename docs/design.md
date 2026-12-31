@@ -44,7 +44,9 @@ Out of scope, and why:
   restart add the grace period; with -1 they read the container's own
   `StopTimeout` (Docker's 10 s when absent, the long timeout when negative)
   plus the ordinary timeout as margin, since a fixed 10 s cut off containers
-  configured to stop more slowly. The deadline is also the idle timeout:
+  configured to stop more slowly. A `StopTimeout` over an hour, the most a
+  caller may give, is refused: the daemon's number would otherwise decide how
+  long a call can hang. The deadline is also the idle timeout:
   `wait` hears nothing until the container exits.
 - **Logs.** The multiplexed stream (8-byte frame headers) is demultiplexed;
   stream 3 is a daemon error. A raw stream means a TTY container from API
@@ -56,7 +58,8 @@ Out of scope, and why:
 - **`build`** packs `archive.Entry` files as a tar context, always removes
   intermediate containers, and takes the tag, labels and remote as arguments
   rather than free query parameters. The image id comes from the `aux`
-  record, else from the "Successfully built" line.
+  record, else from the last line that is exactly "Successfully built" and
+  an id, since a build step can print the same words.
 - **`stats`** asks for one sample without `one-shot`, so the daemon takes two
   samples (about 1 s) and CPU percentage can be computed; memory excludes
   `inactive_file`, as `docker stats` does.
@@ -110,8 +113,9 @@ retries it. A JSON answer nested past the decoder's caps is `"limit"`.
   so `withPlainHttp(client(...))` works. Use an SSH tunnel or a socket proxy
   over `https://` for a remote daemon.
 - Caps: `DEFAULT_MAX_BYTES` (16 MiB) for JSON answers and
-  `DEFAULT_MAX_STREAM_BYTES` (64 MiB) for logs, pull and build output. Over a
-  cap is kind `"limit"`.
+  `DEFAULT_MAX_STREAM_BYTES` (64 MiB) for logs, pull and build output, and `MAX_LOG_FRAMES` (1,000,000) frames in
+  a log: a one-byte frame costs 9 bytes on the wire and about 550 in memory.
+  Over a cap is kind `"limit"`.
 - Server text placed in messages is trimmed and cleaned of control
   characters.
 - Validation before sending keeps caller input from reaching the query

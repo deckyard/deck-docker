@@ -31,6 +31,7 @@ is a `list of string` of `name=value` parameters. Calls other than
 | `DEFAULT_MAX_BYTES` | `16777216` | the largest JSON response read |
 | `DEFAULT_MAX_STREAM_BYTES` | `67108864` | the largest log, pull or build output read |
 | `MIN_API_VERSION` | `"1.41"` | the oldest Engine API version the deck speaks |
+| `MAX_LOG_FRAMES` | `1000000` | the most frames read of one log |
 | `MAX_API_VERSION` | `"1.56"` | the newest it knows; `negotiate` uses no newer one |
 
 ## The client

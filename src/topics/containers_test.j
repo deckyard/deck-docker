@@ -270,13 +270,35 @@ func testStopOwnGrace() {
         "GET /v1.56/containers/slow/json": answer(200, '{"Id":"x","Config":{"StopTimeout":120}}'),
         "GET /v1.56/containers/never/json": answer(200, '{"Id":"x","Config":{"StopTimeout":-1}}'),
         "GET /v1.56/containers/plain/json": answer(200, '{"Id":"x","Config":{"StopTimeout":null}}'),
-        "GET /v1.56/containers/bare/json": answer(200, '{"Id":"x","Config":{}}')
+        "GET /v1.56/containers/bare/json": answer(200, '{"Id":"x","Config":{}}'),
+        "GET /v1.56/containers/hour/json": answer(200, '{"Id":"x","Config":{"StopTimeout":3600}}'),
+        "GET /v1.56/containers/more/json": answer(200, '{"Id":"x","Config":{"StopTimeout":3601}}'),
+        "GET /v1.56/containers/huge/json": answer(
+            200,
+            '{"Id":"x","Config":{"StopTimeout":9000000000000000000}}')
     });
     def d as Client init fakeClient($g);
     testing.assertEqual(ownGrace($d, "slow", "stop"), 120);
     testing.assertEqual(ownGrace($d, "never", "stop"), -1);
     testing.assertEqual(ownGrace($d, "plain", "stop"), 10);
     testing.assertEqual(ownGrace($d, "bare", "stop"), 10);
+    testing.assertEqual(ownGrace($d, "hour", "stop"), 3600);
+    for (def name in ["more", "huge"]) {
+        for (def restart in [false, true]) {
+            try {
+                if ($restart) {
+                    restartContainer($d, $name, -1);
+                } else {
+                    stopContainer($d, $name, -1);
+                }
+                missed($name);
+            } catch (e) {
+                testing.assertEqual($e.kind, "docker");
+                testing.assertEqual($e.status, 0);
+                testing.assertContains($e.message, "its StopTimeout is ");
+            }
+        }
+    }
     testing.assertEqual(stopDeadline($d, 120), DEFAULT_TIMEOUT_MS + 120000);
     testing.assertEqual(stopDeadline($d, -1), DEFAULT_LONG_TIMEOUT_MS);
     stopFake($g);
@@ -392,14 +414,16 @@ func testLogFraming() {
     def b as bytes init encoding.encode(
         "utf-8",
         frame(1, "out\n") + frame(2, "err\n") + frame(1, "two\n"));
-    def frames as list of LogFrame init demux($b, "logs");
+    def frames as list of LogFrame init demux($b, "logs", 10);
     testing.assertEqual(len($frames), 3);
     testing.assertEqual($frames[0].stream, "stdout");
     testing.assertEqual(encoding.decode("utf-8", $frames[1].data), "err\n");
     testing.assertEqual($frames[1].stream, "stderr");
-    testing.assertEqual(demux(encoding.encode("utf-8", frame(0, "in")), "logs")[0].stream, "stdin");
-    testing.assertEqual(len(demux(encoding.encode("utf-8", frame(1, "")), "logs")), 1);
-    testing.assertEqual(demux(encoding.encode("utf-8", ""), "logs"), []);
+    testing.assertEqual(
+        demux(encoding.encode("utf-8", frame(0, "in")), "logs", 10)[0].stream,
+        "stdin");
+    testing.assertEqual(len(demux(encoding.encode("utf-8", frame(1, "")), "logs", 10)), 1);
+    testing.assertEqual(demux(encoding.encode("utf-8", ""), "logs", 10), []);
     for (def bad in [
         frame(1, "out")[..5],
         frame(1, "out")[..9],
@@ -408,7 +432,7 @@ func testLogFraming() {
         "\u0001\u0000\u0001\u0000\u0000\u0000\u0000\u0001x"
     ]) {
         try {
-            demux(encoding.encode("utf-8", $bad), "logs");
+            demux(encoding.encode("utf-8", $bad), "logs", 10);
             missed($bad);
         } catch (e) {
             testing.assertEqual($e.kind, "docker");
@@ -418,11 +442,21 @@ func testLogFraming() {
     try {
         demux(
             encoding.encode("utf-8", frame(1, "ok\n") + frame(3, "read error")),
-            "logs of \"web\"");
+            "logs of \"web\"",
+            10);
         missed("a daemon error frame");
     } catch (e) {
         testing.assertEqual($e.status, 200);
         testing.assertEqual($e.detail, "read error");
+    }
+    # the cap counts frames
+    testing.assertEqual(len(demux($b, "logs", 3)), 3);
+    try {
+        demux($b, "logs", 2);
+        missed("more frames than the cap");
+    } catch (e) {
+        testing.assertEqual($e.kind, "limit");
+        testing.assertContains($e.message, "docker: logs: the log has more than 2 frames");
     }
 }
 
@@ -516,6 +550,20 @@ func testStats() {
         '"precpu_stats":{"cpu_usage":{"total_usage":0}}}'));
     testing.assertEqual($one.cpuPercent, 0.0);
     testing.assertEqual($one.onlineCpus, 2);
+    for (def bad in [
+        '{"cpu_stats":{"cpu_usage":{"total_usage":9223372036854775807}},' +
+            '"precpu_stats":{"cpu_usage":{"total_usage":-5}}}',
+        '{"networks":{"a":{"rx_bytes":9223372036854775807},"b":{"rx_bytes":1}}}',
+        '{"networks":{"a":{"tx_bytes":9223372036854775807},"b":{"tx_bytes":1}}}'
+    ]) {
+        try {
+            statsOf(json.decode($bad));
+            missed($bad);
+        } catch (e) {
+            testing.assertEqual($e.kind, "docker");
+            testing.assertEqual($e.status, 0);
+        }
+    }
 }
 
 func testExec() {

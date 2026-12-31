@@ -38,7 +38,7 @@ $spec = docker.withExtra($spec, json.decode('{"HostConfig": {"Memory": 268435456
 | Call | Daemon request | Notes |
 |---|---|---|
 | `startContainer(c, ref)` | `POST /containers/{ref}/start` | false when it already ran |
-| `stopContainer(c, ref, seconds)` | `POST /containers/{ref}/stop?t=` | false when it was stopped; -1 for the container's own grace period |
+| `stopContainer(c, ref, seconds)` | `POST /containers/{ref}/stop?t=` | false when it was stopped; -1 for the container's own grace period (refused over an hour) |
 | `restartContainer(c, ref, seconds)` | `POST /containers/{ref}/restart?t=` | |
 | `killContainer(c, ref, signal)` | `POST /containers/{ref}/kill?signal=` | 409 when it is not running; an unknown signal Docker™ 400, Podman™ 500 |
 | `waitContainer(c, ref, condition)` | `POST /containers/{ref}/wait` | the exit code; up to the long timeout |
@@ -78,7 +78,8 @@ piece. The deck reads them over `bytes`; `logFrames` returns them in the
 order they were written, the bytes as they were, for logs that are not
 UTF-8 or where the interleaving matters. A container with a terminal
 (`withTty`) writes one unframed stream: it all arrives as `stdout`, and
-`Logs.tty` is true.
+`Logs.tty` is true. A log of more than `MAX_LOG_FRAMES` (1,000,000)
+frames is kind `"limit"`: read less of it with `tail` or `since`.
 
 Parameters: `tail`, `since` and `until` (Unix seconds), `timestamps`,
 `stdout=0` or `stderr=0`. `follow` is refused: the deck reads what is
